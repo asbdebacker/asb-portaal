@@ -213,7 +213,7 @@ P['portaal.html'] = ['Klantenportaal', 'Het klantenportaal van ASB De Backer: va
 <p class="klein">Dit overzicht toont de stand in ons atelier, zonder prijzen of documenten. Een vraag over een project? Bel ${BEDRIJF.tel} of mail <a href="mailto:${BEDRIJF.mail}">${BEDRIJF.mail}</a>.</p>
 
 <h2 class="ptaf" style="margin-top:34px">Iets aanvragen</h2>
-<div class="knoppen" style="margin-top:0"><button type="button" class="knop hoofd" id="pt-k-zaag">Zaaglijst bestellen</button><button type="button" class="knop" id="pt-k-opn">Stuk opnieuw bestellen</button></div>
+<div class="knoppen" style="margin-top:0"><button type="button" class="knop hoofd" id="pt-k-zaag">Zaaglijst bestellen</button><button type="button" class="knop hoofd" id="pt-k-kast" hidden>Kasten samenstellen</button><button type="button" class="knop hoofd" id="pt-k-tafel" hidden>Tafel samenstellen</button><button type="button" class="knop" id="pt-k-opn">Stuk opnieuw bestellen</button></div>
 <p id="pt-gelukt" class="ptgelukt" role="status" hidden></p>
 
 <form class="formulier ptvak" id="pt-zaag" hidden novalidate>
@@ -242,6 +242,27 @@ P['portaal.html'] = ['Klantenportaal', 'Het klantenportaal van ASB De Backer: va
 <div class="knoppen"><button type="submit" class="knop hoofd" id="o-ok">Verstuur de aanvraag</button><button type="button" class="knop" data-sluit>Annuleren</button></div>
 </form>
 
+<form class="formulier ptvak" id="pt-best" hidden novalidate>
+<h3 id="b-titel">Bestelling</h3>
+<p class="klein">Dit is een bestelling: wij bevestigen prijs en termijn voor wij beginnen. De prijs is excl. btw en onder voorbehoud van nazicht door ASB De Backer.</p>
+<div id="b-wat" class="ptbestwat"></div>
+<p id="b-prijs" class="ptprijs" role="status"></p>
+<div class="pttwee"><label>Uw referentie<input type="text" id="b-ref" maxlength="80"></label><label>Gewenst tegen <span class="klein">(niet verplicht)</span><input type="date" id="b-gewenst"></label></div>
+<label id="b-aantalvak" hidden>Aantal tafels<input type="number" id="b-aantal" min="1" max="50" value="1" inputmode="numeric"></label>
+<label>Opmerking <span class="klein">(niet verplicht)</span><textarea id="b-opm" rows="3" maxlength="1000"></textarea></label>
+<p id="b-fout" class="ptfout" role="alert" hidden></p>
+<div class="knoppen"><button type="submit" class="knop hoofd" id="b-ok">Verstuur de bestelling</button><button type="button" class="knop" id="b-terug">Terug naar de configurator</button><button type="button" class="knop" data-sluit>Annuleren</button></div>
+</form>
+
+<div class="ptmodule" id="pt-mod" hidden role="dialog" aria-modal="true" aria-labelledby="pm-titel">
+<div class="ptmodkop"><b id="pm-titel"></b><button type="button" class="knop" id="pm-sluit">Sluiten</button></div>
+<iframe id="pm-frame" title="Configurator"></iframe>
+<div class="ptmodvoet" id="pm-voet" hidden>
+<div class="ptmodkeuze" id="pm-as" role="radiogroup" aria-label="Levering"><label class="vink"><input type="radio" name="pm-as" value="met" checked><span>Gemonteerd</span></label><label class="vink"><input type="radio" name="pm-as" value="zonder"><span>Als pakket: u monteert zelf</span></label></div>
+<p id="pm-prijs" class="ptmodprijs" role="status"></p>
+</div>
+</div>
+
 <div id="pt-av" hidden><h2 class="ptaf" style="margin-top:34px">Uw aanvragen</h2><ul id="pt-avlijst" class="ptaflijst"></ul></div>
 </div></section>
 <script>
@@ -267,6 +288,7 @@ P['portaal.html'] = ['Klantenportaal', 'Het klantenportaal van ASB De Backer: va
         + '<ol class="ptstappen">' + STAPPEN.map(function(s, i){ var n = i + 1; return '<li class="' + (n < p.stap ? 'klaar' : n === p.stap ? 'nu' : '') + '"' + (n === p.stap ? ' aria-current="step"' : '') + '><span>' + s + '</span></li>'; }).join('') + '</ol>'
         + '<p class="klein">' + esc(STAPPEN[p.stap - 1] || '') + (p.sinds && datum(p.sinds) ? ' sinds ' + datum(p.sinds) : '') + '</p></article>';
     }).join('');
+    toonModules(d);
     toonAanvragen(d);
   }
 
@@ -289,7 +311,7 @@ P['portaal.html'] = ['Klantenportaal', 'Het klantenportaal van ASB De Backer: va
     if (!$('o-urgentie').children.length) $('o-urgentie').innerHTML = Object.keys(d.urgenties).map(function(k, i){ return '<label class="vink"><input type="radio" name="o-urg" value="' + k + '"' + (i === 0 ? ' checked' : '') + '><span>' + esc(d.urgenties[k]) + '</span></label>'; }).join('');
   }
   var foutIn = function(id, t){ $(id).textContent = t || ''; $(id).hidden = !t; if (t) $(id).scrollIntoView({block: 'center'}); };
-  function open(welk){ $('pt-zaag').hidden = welk !== 'zaag'; $('pt-opn').hidden = welk !== 'opn'; $('pt-gelukt').hidden = true; if (welk) $(welk === 'zaag' ? 'pt-zaag' : 'pt-opn').scrollIntoView({block: 'start'}); }
+  function open(welk){ $('pt-zaag').hidden = welk !== 'zaag'; $('pt-opn').hidden = welk !== 'opn'; $('pt-best').hidden = welk !== 'best'; $('pt-gelukt').hidden = true; if (welk) $(welk === 'zaag' ? 'pt-zaag' : welk === 'best' ? 'pt-best' : 'pt-opn').scrollIntoView({block: 'start'}); }
   function gelukt(tekst){ open(''); $('pt-gelukt').textContent = tekst; $('pt-gelukt').hidden = false; laad().then(function(){ $('pt-gelukt').hidden = false; $('pt-gelukt').scrollIntoView({block: 'center'}); }); }
   $('pt-k-zaag').addEventListener('click', function(){ if (!$('z-regels').children.length) { regel(); regel(); regel(); } open('zaag'); });
   $('pt-k-opn').addEventListener('click', function(){ open('opn'); });
@@ -414,6 +436,85 @@ P['portaal.html'] = ['Klantenportaal', 'Het klantenportaal van ASB De Backer: va
         gelukt('Uw aanvraag is verstuurd. U ziet ze hieronder bij “Uw aanvragen”. Is het zeer dringend, bel ons dan ook op ${BEDRIJF.tel}.'); })
       .catch(function(){ foutIn('o-fout', 'Het portaal is even niet bereikbaar. Probeer het zo dadelijk opnieuw.'); })
       .then(function(){ $('o-ok').disabled = false; });
+  });
+
+  // ---------- modules: de kasten configurator en de tafelconfigurator ----------
+  // De configurator draait in een venster, op dezelfde manier als in het werkplatform op kantoor. Het portaal rekent de prijs;
+  // de klant ziet alleen het totaal. Een kast of een tafel die hij instuurt is een bestelling.
+  var euro = function(v){ return Number(v).toLocaleString('nl-BE', {style: 'currency', currency: 'EUR'}); };
+  var mod = '', modKasten = null, modRuimte = null, modTafel = null, modWie = '', prijsKlok = null, prijsNr = 0, modPrijs = null;
+  var ontwerpSleutel = function(){ return 'asb-portaal-kasten:' + modWie; };
+  function toonModules(d){
+    var m = d.modules || ['zaaglijst'];
+    $('pt-k-zaag').hidden = m.indexOf('zaaglijst') < 0; $('pt-k-kast').hidden = m.indexOf('kasten') < 0; $('pt-k-tafel').hidden = m.indexOf('tafel') < 0;
+    if (modWie !== d.mail){ modWie = d.mail; modKasten = null; modRuimte = null; modTafel = null;
+      try { var o = JSON.parse(localStorage.getItem(ontwerpSleutel()) || 'null'); if (o && o.kasten && o.kasten.length){ modKasten = o.kasten; modRuimte = o.ruimte || null; } } catch (e) {} }
+  }
+  function assemblage(){ var r = document.querySelector('input[name=pm-as]:checked'); return r && r.value === 'zonder' ? 'zonder' : 'met'; }
+  function modOpen(welk){
+    mod = welk; open(''); $('pm-titel').textContent = welk === 'kast' ? 'Kasten samenstellen' : 'Tafel samenstellen'; $('pm-voet').hidden = welk !== 'kast'; $('pm-prijs').textContent = '';
+    $('pm-frame').src = '/portaal/module/' + (welk === 'kast' ? 'kast.html' : 'tafel.html') + '?module=1'; $('pt-mod').hidden = false; document.documentElement.style.overflow = 'hidden'; $('pm-sluit').focus();
+  }
+  function modSluit(){ $('pt-mod').hidden = true; $('pm-frame').src = 'about:blank'; document.documentElement.style.overflow = ''; }
+  function kastTekst(r){
+    if (r.code !== 200) return r.code === 401 ? 'U bent niet meer aangemeld.' : (r.j.fout || 'De prijs kon niet berekend worden.');
+    var j = r.j, n = j.kasten || 0;
+    if ((j.fouten || []).length) return 'Vul de kast verder in: ' + j.fouten[0];
+    if (j.totaal == null) return 'Prijs op aanvraag' + ((j.waarom || []).length ? ': ' + j.waarom[0] : '') + ' U kunt de kasten wel bestellen; wij bezorgen u de prijs.';
+    return 'Totaal: ' + euro(j.totaal) + ' excl. btw · ' + n + (n === 1 ? ' kast, ' : ' kasten, ') + (assemblage() === 'zonder' ? 'als pakket' : 'gemonteerd');
+  }
+  function vraagKastPrijs(doel){
+    clearTimeout(prijsKlok); var nr = ++prijsNr;
+    prijsKlok = setTimeout(function(){
+      if (!modKasten || !modKasten.length) return;
+      vraag('/api/portaal/kast/prijs', 'POST', {kasten: modKasten, assemblage: assemblage()}).then(function(r){ if (nr !== prijsNr) return; modPrijs = r.code === 200 ? r.j : null; var t = kastTekst(r); $('pm-prijs').textContent = t; if (doel) $(doel).textContent = t; })
+        .catch(function(){ if (nr === prijsNr) $('pm-prijs').textContent = 'De prijs is even niet beschikbaar.'; });
+    }, 250);
+  }
+  function naarBestelling(){
+    modSluit(); foutIn('b-fout', ''); $('b-aantalvak').hidden = mod !== 'tafel'; $('b-prijs').textContent = 'De prijs wordt berekend…';
+    if (mod === 'kast'){
+      $('b-titel').textContent = 'Kasten bestellen';
+      $('b-wat').innerHTML = '<ul>' + modKasten.map(function(k, i){ return '<li><b>K' + (i + 1) + '</b>' + (k.naam ? ' ' + esc(k.naam) : '') + ': ' + (k.aantal || 1) + ' × ' + esc(k.b) + ' × ' + esc(k.h) + ' × ' + esc(k.d) + ' mm</li>'; }).join('') + '</ul><p>' + (assemblage() === 'zonder' ? 'Als pakket: u monteert zelf.' : 'Gemonteerd.') + '</p>';
+      vraagKastPrijs('b-prijs');
+    } else {
+      $('b-titel').textContent = 'Tafel bestellen'; $('b-wat').innerHTML = '';
+      vraag('/api/portaal/tafel/bereken', 'POST', {config: modTafel}).then(function(r){ var j = r.j || {};
+        $('b-wat').innerHTML = '<p><b>' + esc(j.omschrijving || 'Tafel') + '</b></p>';
+        $('b-prijs').textContent = r.code !== 200 ? (j.fout || 'De prijs kon niet berekend worden.') : (j.fouten || []).length ? j.fouten[0] : j.opAanvraag ? 'Prijs op aanvraag. U kunt de tafel wel bestellen; wij bezorgen u de prijs.' : 'Prijs per tafel: ' + euro(j.verkoop) + ' excl. btw'; });
+    }
+    open('best');
+  }
+  $('pt-k-kast').addEventListener('click', function(){ modOpen('kast'); });
+  $('pt-k-tafel').addEventListener('click', function(){ modOpen('tafel'); });
+  $('pm-sluit').addEventListener('click', modSluit);
+  $('b-terug').addEventListener('click', function(){ if (mod) modOpen(mod); });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=pm-as]'), function(r){ r.addEventListener('change', function(){ vraagKastPrijs(); }); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !$('pt-mod').hidden) modSluit(); });
+  window.addEventListener('message', function(e){
+    if (e.origin !== location.origin || e.source !== $('pm-frame').contentWindow || !e.data) return;
+    var d = e.data;
+    if (d.asbKast === 'klaar') e.source.postMessage({asbKast: 'config', kasten: modKasten, ruimte: modRuimte}, location.origin);
+    else if (d.asbKast === 'stand'){ modKasten = d.kasten; modRuimte = d.ruimte; try { localStorage.setItem(ontwerpSleutel(), JSON.stringify({kasten: modKasten, ruimte: modRuimte})); } catch (x) {} vraagKastPrijs(); }
+    else if (d.asbKast === 'kies'){ modKasten = d.kasten; modRuimte = d.ruimte; naarBestelling(); }
+    else if (d.asbTafel === 'klaar') e.source.postMessage({asbTafel: 'config', config: modTafel, knop: 'Naar de bestelling'}, location.origin);
+    else if (d.asbTafel === 'kies'){ modTafel = d.config; naarBestelling(); }
+    else if (d.asbKast === 'sluit' || d.asbTafel === 'sluit') modSluit();
+  });
+  $('pt-best').addEventListener('input', function(){ $('b-fout').hidden = true; });
+  $('pt-best').addEventListener('submit', function(e){
+    e.preventDefault(); foutIn('b-fout', '');
+    if (!$('b-ref').value.trim()) return foutIn('b-fout', 'Geef uw referentie voor deze bestelling.');
+    var kast = mod === 'kast', body = kast ? {ref: $('b-ref').value, gewenst: $('b-gewenst').value, opmerking: $('b-opm').value, assemblage: assemblage(), kasten: modKasten, ruimte: modRuimte}
+      : {ref: $('b-ref').value, gewenst: $('b-gewenst').value, opmerking: $('b-opm').value, aantal: $('b-aantal').value, config: modTafel};
+    $('b-ok').disabled = true;
+    vraag(kast ? '/api/portaal/kast/bestel' : '/api/portaal/tafel/bestel', 'POST', body)
+      .then(function(r){ if (r.code !== 200) return foutIn('b-fout', r.code === 401 ? 'U bent niet meer aangemeld. Meld u aan in een ander tabblad en verstuur opnieuw.' : (r.j.fout || 'Versturen is niet gelukt. Probeer het opnieuw.'));
+        $('b-ref').value = ''; $('b-gewenst').value = ''; $('b-opm').value = ''; $('b-aantal').value = '1';
+        if (kast){ modKasten = null; modRuimte = null; try { localStorage.removeItem(ontwerpSleutel()); } catch (x) {} } else modTafel = null;
+        gelukt('Uw bestelling is verstuurd. U ziet ze hieronder bij “Uw aanvragen”. Wij bevestigen prijs en termijn.'); })
+      .catch(function(){ foutIn('b-fout', 'Het portaal is even niet bereikbaar. Uw ontwerp staat nog op deze pagina: probeer het zo dadelijk opnieuw.'); })
+      .then(function(){ $('b-ok').disabled = false; });
   });
 
   function laad(){ return vraag('/api/portaal/mijn').then(function(r){ if (r.code === 200) toon(r.j); else buiten(r.code === 401 ? '' : 'Het portaal is even niet bereikbaar. Probeer het later opnieuw.'); }).catch(function(){ buiten('Het portaal is even niet bereikbaar. Probeer het later opnieuw.'); }); }

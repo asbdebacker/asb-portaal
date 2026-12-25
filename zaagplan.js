@@ -10,7 +10,9 @@
     maxLengte: 4300,       // grootste plaat die op de zaag kan
     secPerSnede: 65,       // handwerk per zaagsnede (geijkt op de zaagtijden van Ardis)
     zaagMeterPerMin: 30,   // zaagsnelheid
-    secPerPlaat: 240       // plaat opleggen en resten wegnemen
+    secPerPlaat: 240,      // plaat opleggen en resten wegnemen
+    restKort: 400,         // een reststuk gaat naar de stock vanaf 400 x 800 mm (zelfde regel als het zaagplan voor de zaag)
+    restLang: 800
   };
 
   // Eén poging: stroken over de lengte van de plaat. stukken = [{l, b, id}] (al uitgeklapt per stuk).
@@ -103,9 +105,16 @@
     // sneden tellen: per plaat de stroken, per strook de kolommen, per kolom de stukken
     let sneden = 0, zaagMeter = 0;
     const pl = beste.gedraaid ? B : L, pb = beste.gedraaid ? L : B;
-    const tekening = [];
+    const tekening = [], resten = [];
+    const draai = v => beste.gedraaid ? Object.assign({}, v, { x: v.y, y: v.x, l: v.b, b: v.l }) : v;
     for (const p of beste.platen) {
-      const delen = [];
+      const delen = [], over = [];
+      // wat er van de plaat overblijft: achter elke strook, onder elke kolom en na de laatste strook
+      const rest = (x, y, l, b) => { if (l > 3 && b > 3) over.push({ x, y, l, b, stock: Math.min(l, b) >= o.restKort && Math.max(l, b) >= o.restLang }); };
+      // stroken die even ver gevuld zijn: wat erachter overblijft is samen één stuk (eerst dwars afkorten)
+      for (let a = 0; a < p.stroken.length;) { let e = a; while (e + 1 < p.stroken.length && Math.abs(p.stroken[e + 1].x - p.stroken[a].x) < 0.5) e++;
+        const s = p.stroken[a], t = p.stroken[e]; rest(s.x, s.y, pl - s.x, t.y + t.h - s.y); a = e + 1; }
+      rest(0, p.hoogte, pl, pb - p.hoogte);
       for (const s of p.stroken) {
         sneden += 1; zaagMeter += pl / 1000;
         const kolommen = new Map();
@@ -113,14 +122,17 @@
         for (const [, k] of kolommen) {
           sneden += 1; zaagMeter += s.h / 1000;
           for (const d of k) { if (k.length > 1 || d.b < s.h - 0.5) { sneden += 1; zaagMeter += d.l / 1000; } delen.push(d); }
+          const onder = Math.max(...k.map(d => d.y + d.b)) + o.snede;
+          rest(k[0].x, onder, k[0].l, s.y + s.h - onder);
         }
       }
+      resten.push(over.map(draai));
       tekening.push(delen.map(d => beste.gedraaid ? { x: d.y, y: d.x, l: d.b, b: d.l, id: d.id } : d));
     }
     const n = beste.platen.length;
     const bruto = n * plaat.l * plaat.b;
     const zaagtijdSec = sneden * o.secPerSnede + zaagMeter / o.zaagMeterPerMin * 60 + n * o.secPerPlaat;
-    return { platen: n, netto: netto / 1e6, bruto: bruto / 1e6, benutting: netto / bruto * 100, sneden, zaagMeter, zaagtijdSec, tekening, plaat: { l: plaat.l, b: plaat.b }, boord: o.boord };
+    return { platen: n, netto: netto / 1e6, bruto: bruto / 1e6, benutting: netto / bruto * 100, sneden, zaagMeter, zaagtijdSec, tekening, resten, plaat: { l: plaat.l, b: plaat.b }, boord: o.boord };
   }
 
   const api = { standaard, bereken };

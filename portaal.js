@@ -12,6 +12,8 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PRIJS = require('./prijs.js');                                              // de richtprijs van een zaaglijst (zie prijs.js)
+const KASTPRIJS = require('./kastprijs.js'), TAFELPRIJS = require('./tafelprijs.js');   // de modules kasten configurator en tafel AB (zie daar)
+const MODULES = ['zaaglijst', 'kasten', 'tafel'], MODULE_MAP = path.join(__dirname, 'modules');
 const SLEUTEL = String(process.env.PORTAAL_SLEUTEL || process.env.TEST_SLEUTEL || '').trim();
 const MAP = process.env.PORTAAL_MAP || path.join(__dirname, 'gegevens');
 const SESSIE_MS = 30 * 86400000, OUD_MS = 2 * 3600000, KOEK = 'asb_portaal';
@@ -70,7 +72,17 @@ function schoon(b) {
     if (!Array.isArray(b.aanvragen) || b.aanvragen.length > 5000) return { fout: 'De aanvragen hebben niet de verwachte vorm.' };
     for (const x of b.aanvragen) { const id = tekst(x && x.id, 20); if (!/^P[0-9a-f]{12}$/.test(id) || !['nieuw', 'bezig', 'klaar'].includes(x.status)) return { fout: 'Een aanvraag is onvolledig.' }; aanvragen[id] = { status: x.status, antwoord: tekst(x.antwoord, 600) }; }
   }
-  return { stand: { ontvangen: new Date().toISOString(), verstuurd: tekst(b.verstuurd, 30), universeel, klanten, accounts, projecten, aanvragen, prijs: PRIJS.schoon(b.prijs) } };
+  // de modules per klant. Stuurt kantoor ze niet mee (een werkplatform van voor 7.66), dan heeft elke klant alleen de zaaglijst.
+  let modules = null;
+  if (b.modules != null) {
+    if (typeof b.modules !== 'object' || Array.isArray(b.modules)) return { fout: 'De modules hebben niet de verwachte vorm.' };
+    modules = {}; for (const afk of Object.keys(b.modules).slice(0, 500)) { const k = tekst(afk, 12).toUpperCase(); if (klanten[k] && Array.isArray(b.modules[afk])) modules[k] = MODULES.filter(m => b.modules[afk].includes(m)); }
+  }
+  const prijs = PRIJS.schoon(b.prijs);
+  let kast = null, tafel = null;
+  try { kast = prijs && b.prijs && b.prijs.kast ? KASTPRIJS.schoon(b.prijs.kast, prijs.materialen) : null; } catch (e) { kast = null; }
+  try { tafel = b.prijs && b.prijs.tafel ? TAFELPRIJS.schoon(b.prijs.tafel) : null; } catch (e) { tafel = null; }
+  return { stand: { ontvangen: new Date().toISOString(), verstuurd: tekst(b.verstuurd, 30), universeel, klanten, accounts, projecten, aanvragen, prijs, modules, kast, tafel } };
 }
 
 // ---------- wachtwoorden: het portaal kent alleen de vingerafdruk (scrypt met een eigen zout), gemaakt op kantoor ----------
@@ -149,7 +161,10 @@ function schoonOpnieuw(b, codes) {
   if (b.reden === 'anders' && toelichting.length < 5) return { fout: 'Schrijf bij “Andere reden” kort wat er aan de hand is.' };
   return { soort: 'opnieuw', code, project, stuk, aantal, reden: b.reden, urgentie: b.urgentie, toelichting };
 }
-const titelVan = a => a.soort === 'zaaglijst' ? `Zaaglijst ${a.ref} (${a.regels.length} ${a.regels.length === 1 ? 'regel' : 'regels'}, ${a.regels.reduce((t, r) => t + r.aantal, 0)} stukken)` : `Stuk opnieuw: ${a.aantal} × ${a.stuk.split('\n')[0].slice(0, 80)}`;
+// welke modules een klant heeft
+const modulesVan = (stand, afk) => (stand.modules ? (stand.modules[afk] || []) : ['zaaglijst']);
+const stuks = lijst => lijst.reduce((t, k) => t + (Math.round(getal(k && k.aantal)) || 1), 0);
+const titelVan = a => a.soort === 'kasten' ? `Kasten ${a.ref} (${stuks(a.kasten)} ${stuks(a.kasten) === 1 ? 'kast' : 'kasten'}, ${a.assemblage === 'zonder' ? 'als pakket' : 'gemonteerd'})` : a.soort === 'tafel' ? `Tafel ${a.ref}: ${a.aantal} × ${a.omschrijving || 'tafel'}` : a.soort === 'zaaglijst' ? `Zaaglijst ${a.ref} (${a.regels.length} ${a.regels.length === 1 ? 'regel' : 'regels'}, ${a.regels.reduce((t, r) => t + r.aantal, 0)} stukken)` : `Stuk opnieuw: ${a.aantal} × ${a.stuk.split('\n')[0].slice(0, 80)}`;
 // alleen verzoeken van de eigen site: JSON, en als de browser zegt vanwaar het komt, moet dat deze site zijn
 // Bij de hosting staat er een tussenserver voor de toepassing: de kop Host is daar niet het adres van de site (vastgesteld
 // op 27/11/2026: elk verzoek uit een browser werd geweigerd). Daarom, in deze volgorde:
@@ -172,11 +187,34 @@ function teVeelPrijs(id) { const nu = Date.now(), l = (prijsTel.get(id) || []).f
 const stuur = (res, code, o, koppen) => { res.writeHead(code, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, koppen || {})); res.end(JSON.stringify(o)); };
 const leesBody = (req, max) => new Promise((ok, nok) => { let t = '', n = 0; req.on('data', d => { n += d.length; if (n > max) { nok(new Error('te groot')); req.destroy(); } else t += d; }); req.on('end', () => ok(t)); req.on('error', nok); });
 
+// Een bestelling uit een module bewaren: zelfde grenzen als de zaaglijst (20 per dag per account, 3000 in totaal).
+async function bewaarAanvraag(w, inhoud) {
+  const a = w.account, lijst = await lees('aanvragen', []), dag = Date.now() - 86400000;
+  if (lijst.filter(x => x.account === a.id && new Date(x.tijd) > dag).length >= 20) return { code: 429, j: { fout: 'U hebt vandaag al veel aanvragen verstuurd. Bel ons als het dringend is.' } };
+  if (lijst.length >= 3000) return { code: 503, j: { fout: 'Het portaal kan nu geen aanvragen aannemen. Bel of mail ons.' } };
+  const nieuw = Object.assign({ id: 'P' + crypto.randomBytes(6).toString('hex'), tijd: new Date().toISOString(), account: a.id, klantAfk: a.klantAfk, mail: a.mail, naam: a.naam, doorBureau: !!w.alsBureau, opgehaald: false }, inhoud);
+  lijst.push(nieuw); await schrijf('aanvragen', lijst);
+  return { code: 200, j: { ok: true, id: nieuw.id, titel: titelVan(nieuw) } };
+}
+
 // Geeft true als het adres van het portaal is (en dus beantwoord), anders false.
 async function behandel(req, res, pad) {
-  if (pad !== '/api/ontvang' && pad !== '/api/ontvang/aanvragen' && !pad.startsWith('/api/portaal/')) return false;
+  if (pad !== '/api/ontvang' && pad !== '/api/ontvang/aanvragen' && !pad.startsWith('/api/portaal/') && !pad.startsWith('/portaal/module/')) return false;
   try {
     if (pad.startsWith('/api/portaal/') && req.method === 'POST' && !eigenVerzoek(req)) return stuur(res, 403, { fout: 'Dit verzoek komt niet van het portaal.' }), true;
+    // de pagina's en scripts van de modules: alleen voor een aangemelde klant die de module heeft (ze staan niet in de map site)
+    if (pad.startsWith('/portaal/module/')) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return stuur(res, 405, { fout: 'Alleen lezen.' }), true;
+      const naam = pad.slice('/portaal/module/'.length), soort = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }[path.extname(naam)];
+      const bij = { 'kast.html': 'kasten', 'kastcfg.js': 'kasten', 'tafel.html': 'tafel', 'basis.css': '' }[naam];
+      if (bij === undefined || !soort) return stuur(res, 404, { fout: 'bestaat niet' }), true;
+      const w = await wieIs(req);
+      if (!w) { res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('<!DOCTYPE html><meta charset="utf-8"><title>Aanmelden</title><p style="font:18px sans-serif;margin:40px">Meld u eerst aan in het <a href="/portaal.html" target="_top">klantenportaal</a>.</p>'); return true; }
+      if (bij && !modulesVan(w.stand, w.account.klantAfk).includes(bij)) return stuur(res, 403, { fout: 'Deze module staat niet aan voor uw account.' }), true;
+      let inhoud; try { inhoud = fs.readFileSync(path.join(MODULE_MAP, naam)); } catch (e) { return stuur(res, 404, { fout: 'bestaat niet' }), true; }
+      res.writeHead(200, { 'Content-Type': soort, 'Content-Length': inhoud.length, 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
+      res.end(req.method === 'HEAD' ? undefined : inhoud); return true;
+    }
     if (pad === '/api/ontvang/aanvragen') {
       if (SLEUTEL.length < 16 || !zelfde(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), SLEUTEL)) return stuur(res, 401, { fout: 'geen of een verkeerde sleutel' }), true;
       if (req.method !== 'GET') return stuur(res, 405, { fout: 'Alleen lezen.' }), true;
@@ -228,7 +266,7 @@ async function behandel(req, res, pad) {
       const kent = s.aanvragen || {}, drie = Date.now() - 92 * 86400000;
       const aanvragen = (await lees('aanvragen', [])).filter(x => x.klantAfk === a.klantAfk).map(x => { const k = kent[x.id]; return { id: x.id, soort: x.soort, tijd: x.tijd, titel: titelVan(x), urgentie: x.urgentie || '', status: k ? k.status : x.opgehaald ? 'nieuw' : 'verstuurd', antwoord: k ? k.antwoord : '' }; })
         .filter(x => x.status !== 'klaar' || new Date(x.tijd) > drie).sort((x, y) => String(y.tijd).localeCompare(String(x.tijd))).slice(0, 60);
-      return stuur(res, 200, { klant: s.klanten[a.klantAfk] || a.klantAfk, naam: a.naam, mail: a.mail, alsBureau: !!w.alsBureau, bijgewerkt: s.ontvangen, oud: !s.ontvangen || Date.now() - new Date(s.ontvangen) > OUD_MS, projecten, aanvragen, redenen: REDENEN, urgenties: URGENTIES, materialen: s.prijs ? s.prijs.materialen.map(m => ({ id: m.id, naam: m.naam, dikte: m.dikte, kant: m.kant })) : [], kanten: s.prijs ? s.prijs.kanten : [] }), true;
+      return stuur(res, 200, { klant: s.klanten[a.klantAfk] || a.klantAfk, naam: a.naam, mail: a.mail, alsBureau: !!w.alsBureau, bijgewerkt: s.ontvangen, oud: !s.ontvangen || Date.now() - new Date(s.ontvangen) > OUD_MS, projecten, aanvragen, redenen: REDENEN, urgenties: URGENTIES, materialen: s.prijs ? s.prijs.materialen.map(m => ({ id: m.id, naam: m.naam, dikte: m.dikte, kant: m.kant })) : [], kanten: s.prijs ? s.prijs.kanten : [], modules: modulesVan(s, a.klantAfk) }), true;
     }
     // de richtprijs terwijl de klant typt: alleen het totaal en per regel of het uit stock kan. Onvolledige regels tellen niet mee.
     if (pad === '/api/portaal/prijs' && req.method === 'POST') {
@@ -243,9 +281,57 @@ async function behandel(req, res, pad) {
       const her = t => t.replace(/^Regel (\d+)/, (m, nr) => 'Regel ' + (plaats[parseInt(nr, 10) - 1] + 1));
       return stuur(res, 200, { totaal: vol.length ? rp.totaal : null, waarom: vol.length ? rp.waarom.map(her).slice(0, 6) : [], regels, platen: rp.platen, geteld: vol.length }), true;
     }
+    // ---------- module kasten configurator: de namen van de platen, de prijs (alleen het totaal) en bestellen ----------
+    if (pad === '/api/portaal/kast/materialen' && req.method === 'GET') {
+      const w = await wieIs(req); if (!w) return stuur(res, 401, { fout: 'Meld u aan.' }), true;
+      if (!modulesVan(w.stand, w.account.klantAfk).includes('kasten')) return stuur(res, 403, { fout: 'Deze module staat niet aan voor uw account.' }), true;
+      return stuur(res, 200, { platen: KASTPRIJS.materiaalNamen(w.stand.prijs).map(naam => ({ naam })) }), true;
+    }
+    if ((pad === '/api/portaal/kast/prijs' || pad === '/api/portaal/kast/bestel') && req.method === 'POST') {
+      const w = await wieIs(req); if (!w) return stuur(res, 401, { fout: 'Meld u aan.' }), true;
+      const a = w.account;
+      if (!modulesVan(w.stand, a.klantAfk).includes('kasten')) return stuur(res, 403, { fout: 'Deze module staat niet aan voor uw account.' }), true;
+      if (pad.endsWith('prijs') && teVeelPrijs(a.id)) return stuur(res, 429, { fout: 'Even geduld.' }), true;
+      let b; try { b = JSON.parse(await leesBody(req, 400000)); } catch (e) { b = null; }
+      if (!b || !Array.isArray(b.kasten) || b.kasten.length > KASTPRIJS.MAX_KASTEN) return stuur(res, 400, { fout: 'De kasten konden niet gelezen worden.' }), true;
+      const assemblage = b.assemblage === 'zonder' ? 'zonder' : 'met';
+      const r = KASTPRIJS.bereken(w.stand.prijs, w.stand.kast, a.klantAfk, b.kasten, { assemblage });
+      // de klant ziet alleen het totaal, nooit een deelprijs
+      if (pad.endsWith('prijs')) return stuur(res, 200, { totaal: r.totaal, waarom: r.waarom.slice(0, 6), fouten: r.fouten.slice(0, 6), kasten: r.kasten, stukken: r.stukken }), true;
+      if (r.fouten.length) return stuur(res, 400, { fout: r.fouten[0] }), true;
+      const ref = tekst(b.ref, 80); if (!ref) return stuur(res, 400, { fout: 'Geef uw referentie voor deze bestelling.' }), true;
+      const gewenst = tekst(b.gewenst, 10); if (gewenst && (!/^\d{4}-\d{2}-\d{2}$/.test(gewenst) || isNaN(new Date(gewenst)))) return stuur(res, 400, { fout: 'De gewenste datum is niet geldig.' }), true;
+      const inhoud = { soort: 'kasten', ref, gewenst, opmerking: lang(b.opmerking, 1000), assemblage, kasten: KASTPRIJS.schoonKasten(b.kasten), ruimte: KASTPRIJS.schoonRuimte(b.ruimte), richtprijs: r.totaal, richtReden: r.totaal == null ? (r.waarom[0] || '') : '', posten: r.posten, platen: r.platen };
+      const antwoord = await bewaarAanvraag(w, inhoud); return stuur(res, antwoord.code, antwoord.j), true;
+    }
+    // ---------- module tafel AB: de catalogus zonder bedragen, de prijs (alleen het totaal) en bestellen ----------
+    if (pad === '/api/portaal/tafel' && req.method === 'GET') {
+      const w = await wieIs(req); if (!w) return stuur(res, 401, { fout: 'Meld u aan.' }), true;
+      if (!modulesVan(w.stand, w.account.klantAfk).includes('tafel')) return stuur(res, 403, { fout: 'Deze module staat niet aan voor uw account.' }), true;
+      const p = TAFELPRIJS.voorPagina(w.stand.tafel); if (!p) return stuur(res, 503, { fout: 'De tafelconfigurator is nu niet beschikbaar. Bel of mail ons.' }), true;
+      return stuur(res, 200, p), true;
+    }
+    if ((pad === '/api/portaal/tafel/bereken' || pad === '/api/portaal/tafel/bestel') && req.method === 'POST') {
+      const w = await wieIs(req); if (!w) return stuur(res, 401, { fout: 'Meld u aan.' }), true;
+      const a = w.account;
+      if (!modulesVan(w.stand, a.klantAfk).includes('tafel')) return stuur(res, 403, { fout: 'Deze module staat niet aan voor uw account.' }), true;
+      if (pad.endsWith('bereken') && teVeelPrijs(a.id)) return stuur(res, 429, { fout: 'Even geduld.' }), true;
+      let b; try { b = JSON.parse(await leesBody(req, 20000)); } catch (e) { b = null; }
+      if (!b || !b.config || typeof b.config !== 'object') return stuur(res, 400, { fout: 'De tafel kon niet gelezen worden.' }), true;
+      const r = TAFELPRIJS.bereken(w.stand.tafel, b.config), k = r.klant || r;
+      // wat de pagina van de configurator verwacht, zonder bedragen: alleen de verkoopprijs of "prijs op aanvraag"
+      if (pad.endsWith('bereken')) return stuur(res, 200, { fouten: k.fouten || [], aanvraag: k.aanvraag || [], opAanvraag: !!k.opAanvraag, verkoop: k.opAanvraag ? null : k.verkoop, verkoopRichting: null, parameters: k.parameters || null, omschrijving: k.omschrijving || 'Tafel', uren: 0, beslag: 0, plaatkost: 0, kost: 0, transport: 0, materialen: [], stuklijst: [] }), true;
+      if ((k.fouten || []).length) return stuur(res, 400, { fout: k.fouten[0] }), true;
+      const ref = tekst(b.ref, 80); if (!ref) return stuur(res, 400, { fout: 'Geef uw referentie voor deze bestelling.' }), true;
+      const gewenst = tekst(b.gewenst, 10); if (gewenst && (!/^\d{4}-\d{2}-\d{2}$/.test(gewenst) || isNaN(new Date(gewenst)))) return stuur(res, 400, { fout: 'De gewenste datum is niet geldig.' }), true;
+      const aantal = Math.round(getal(b.aantal)) || 1; if (!(aantal >= 1 && aantal <= 50)) return stuur(res, 400, { fout: 'Het aantal moet tussen 1 en 50 liggen.' }), true;
+      const inhoud = { soort: 'tafel', ref, gewenst, opmerking: lang(b.opmerking, 1000), aantal, config: r.config, omschrijving: k.omschrijving || 'Tafel', richtprijs: k.opAanvraag ? null : k.verkoop, richtReden: k.opAanvraag ? 'prijs op aanvraag' : '' };
+      const antwoord = await bewaarAanvraag(w, inhoud); return stuur(res, antwoord.code, antwoord.j), true;
+    }
     if ((pad === '/api/portaal/zaaglijst' || pad === '/api/portaal/opnieuw') && req.method === 'POST') {
       const w = await wieIs(req); if (!w) return stuur(res, 401, { fout: 'Meld u aan.' }), true;
       const a = w.account;
+      if (pad.endsWith('zaaglijst') && !modulesVan(w.stand, a.klantAfk).includes('zaaglijst')) return stuur(res, 403, { fout: 'Deze module staat niet aan voor uw account.' }), true;
       let b; try { b = JSON.parse(await leesBody(req, 200000)); } catch (e) { return stuur(res, 400, { fout: 'De aanvraag kon niet gelezen worden.' }), true; }
       if (!b || typeof b !== 'object') return stuur(res, 400, { fout: 'De aanvraag kon niet gelezen worden.' }), true;
       const inhoud = pad.endsWith('zaaglijst') ? schoonZaaglijst(b, w.stand.prijs) : schoonOpnieuw(b, w.stand.projecten.filter(p => p.klantAfk === a.klantAfk).map(p => p.code));

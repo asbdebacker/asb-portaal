@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kasten configurator – ASB Werkplatform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="basis.css">
+<style>
+  .drie{display:grid;grid-template-columns:190px minmax(330px,430px) 1fr;gap:16px;align-items:start}
+  @media (max-width:1150px){.drie{grid-template-columns:1fr}}
+  .vak{background:var(--vlak);border:1px solid var(--lijn);border-radius:6px;padding:14px 16px;margin-bottom:14px}
+  .vak h2{margin:0 0 10px;font-size:20px}
+  .veld{margin-bottom:10px}
+  .veld label{display:block;font-weight:600;margin-bottom:3px}
+  .veld select,.veld input[type=number],.veld input[type=text]{width:100%}
+  input[type=text]{background:var(--vlak);border:2px solid var(--lijn);border-radius:4px;padding:8px 10px}
+  .naast{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .naast3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .klein{font-size:14px;color:var(--zacht)}
+  .vink{display:flex;gap:8px;align-items:center;font-weight:600}
+  .vink input{width:20px;height:20px;margin:0}
+  .kastknop{display:block;width:100%;text-align:left;background:var(--vlak);border:2px solid var(--lijn);border-radius:6px;padding:8px 10px;margin-bottom:6px;font:inherit;color:inherit;cursor:pointer}
+  .kastknop[aria-current="true"]{border-color:var(--groen);background:var(--groen-licht)}
+  .kastknop b{font:700 20px 'Barlow Semi Condensed',sans-serif}
+  .kastknop .fout{color:var(--rood);font-weight:600}
+  table.t{border-collapse:collapse;width:100%;font-size:15px}
+  table.t th{text-align:left;font-weight:600;color:var(--zacht);border-bottom:2px solid var(--lijn);padding:5px 8px}
+  table.t td{border-bottom:1px solid var(--lijn);padding:5px 8px;vertical-align:top}
+  table.t td.r,table.t th.r{text-align:right;white-space:nowrap}
+  #beeld{width:100%;height:440px;display:block;border-radius:6px;background:var(--grijs-licht);cursor:grab;touch-action:none}
+  #beeld:active{cursor:grabbing}
+  #plan{width:100%;height:380px;display:block;border-radius:6px;background:var(--grijs-licht);touch-action:none;cursor:move}
+  .meld{border-left:5px solid var(--amber);background:var(--amber-licht);padding:8px 12px;border-radius:4px;margin-bottom:8px}
+  .meld.fout{border-color:var(--rood);background:var(--rood-licht)}
+  .meld.goed{border-color:var(--groen);background:var(--groen-licht)}
+  body.inmodule header.kop .hoofdnav{display:none}
+  .kbalk{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .zone{border:2px solid var(--lijn);border-radius:6px;padding:10px 12px;margin-bottom:10px;background:var(--grijs-licht)}
+  .zone h3{margin:0 0 6px;font-size:16px}
+  .vastrij{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+  .vastrij input{width:120px}
+  .ladeh{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .ladeh label{font-weight:400;font-size:14px;margin:0}
+  .ladeh select{width:auto;padding:4px 6px}
+  .okast{width:190px;height:150px;display:block;background:var(--grijs-licht);border-radius:6px}
+  @media print{ body.drukover header.kop,body.drukover .kbalk,body.drukover main>section:not(#p-over),body.drukover #o-druk{display:none!important} body.drukover .vak{border:0;padding:0} }
+  /* klantenportaal: geen stuklijst voor de nesting, geen telling van programma's */
+  .tab[data-tab="lijst"], #p-lijst, #stand, #k-voorbeeld{display:none !important}
+</style>
+</head>
+<body>
+<header class="kop">
+  <div class="boven">
+    <div>
+      <h1>Kasten configurator</h1>
+      <div class="merk">ASB De Backer</div>
+    </div>
+    <nav class="hoofdnav" aria-label="Onderdelen"></nav>
+    <div class="rechts"><span id="stand"></span></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="kast" aria-selected="true">Kasten samenstellen</button>
+    <button class="tab" role="tab" data-tab="plan" aria-selected="false">Grondplan</button>
+    <button class="tab" role="tab" data-tab="over" aria-selected="false">Overzicht</button>
+    <button class="tab" role="tab" data-tab="lijst" aria-selected="false">Stuklijst van alles</button>
+  </div>
+</header>
+<main>
+  <div class="kbalk">
+    <button class="knop hoofd" id="k-module" hidden>Naar de bestelling</button>
+    <button class="knop klein" id="k-moduleweg" hidden>Sluiten</button>
+    <button class="knop klein" id="k-voorbeeld" hidden>Voorbeeld laden: de 12 kasten van 001VB</button>
+    <span class="klein" id="uitleg">Stel een kast samen: eerst de buitenmaten, dan de opties. De app rekent de stukken, het beslag en elke boring uit. Alles gaat op de nesting.</span>
+  </div>
+
+  <section id="p-kast">
+    <div class="drie">
+      <div>
+        <div id="kastlijst"></div>
+        <button class="knop" id="k-plus" style="width:100%;margin-bottom:6px">+ Kast</button>
+        <button class="knop klein" id="k-kopie" style="width:100%;margin-bottom:6px">Deze kast kopiëren</button>
+        <button class="knop klein" id="k-weg" style="width:100%">Deze kast verwijderen</button>
+      </div>
+      <div>
+        <div class="vak">
+          <h2 id="kasttitel">Kast</h2>
+          <div class="veld"><label for="f-naam">Naam of plaats (mag leeg)</label><input type="text" id="f-naam" placeholder="bv. Onderkast spoelbak"></div>
+          <h2 style="font-size:17px;margin-top:6px">1. Buitenmaten</h2>
+          <div class="naast3">
+            <div class="veld"><label for="f-b">Breedte</label><input type="number" id="f-b" min="200" max="1200" step="1"></div>
+            <div class="veld"><label for="f-h">Hoogte</label><input type="number" id="f-h" min="250" max="2700" step="1"></div>
+            <div class="veld"><label for="f-d">Diepte corpus</label><input type="number" id="f-d" min="200" max="800" step="1"></div>
+          </div>
+          <div class="naast">
+            <div class="veld"><label for="f-aantal">Aantal van deze kast</label><input type="number" id="f-aantal" min="1" max="50" step="1"></div>
+            <div class="veld"><label>&nbsp;</label><div class="klein" id="mateninfo" style="padding-top:8px"></div></div>
+          </div>
+        </div>
+        <div class="vak">
+          <h2 style="font-size:17px">2. Opties</h2>
+          <div class="veld"><label for="f-verbinder">Verbinders</label><select id="f-verbinder"></select></div>
+          <div class="naast">
+            <div class="veld"><label for="f-sokkel">Sokkelpoot (hoogte, 0 = geen)</label><input type="number" id="f-sokkel" min="0" max="250" step="1" list="sokkels"><datalist id="sokkels"><option value="0"><option value="50"><option value="70"><option value="80"><option value="100"><option value="110"><option value="130"><option value="150"><option value="180"></datalist></div>
+            <div class="veld"><label for="f-boven">Bovenaan</label><select id="f-boven"></select></div>
+          </div>
+          <div class="veld"><label class="vink"><input type="checkbox" id="f-greep"> Greeplijst (uitfrezing bovenaan in de zijden)</label></div>
+          <div class="naast3" id="greepvelden">
+            <div class="veld"><label for="f-greepH">Hoogte uitfrezing</label><input type="number" id="f-greepH" min="30" max="150" step="0.5"></div>
+            <div class="veld"><label for="f-greepD">Breedte uitfrezing</label><input type="number" id="f-greepD" min="15" max="60" step="0.5"></div>
+            <div class="veld"><label for="f-greepFront">Front lager (mm)</label><input type="number" id="f-greepFront" min="0" max="150" step="1"></div>
+          </div>
+          <div class="naast3">
+            <div class="veld"><label for="f-rug">Rug</label><select id="f-rug"></select></div>
+            <div class="veld" id="rugdikteveld"><label for="f-rugDikte">Dikte rug (mm)</label><input type="number" id="f-rugDikte" min="3" max="25" step="0.1" list="rugdiktes"><datalist id="rugdiktes"><option value="8"><option value="10"><option value="16"><option value="18"></datalist></div>
+            <div class="veld" id="rugterugveld"><label for="f-rugTerug">Groef: afstand van achterkant</label><input type="number" id="f-rugTerug" min="10" max="100" step="1"></div>
+          </div>
+          <div class="klein" id="ruginfo" style="margin:-4px 0 10px"></div>
+        </div>
+        <div class="vak">
+          <h2 style="font-size:17px">3. Indeling en fronten</h2>
+          <div class="veld"><label>Horizontale travers vast (hoogte van de onderkant, vanaf de onderkant van de zijde)</label>
+            <div id="vastlijst"></div>
+            <button class="knop klein" id="v-plus" type="button">+ Vaste travers</button>
+          </div>
+          <div class="veld" id="perzoneveld"><label class="vink"><input type="checkbox" id="f-perZone"> Aparte indeling en front per tussenruimte</label><div class="klein">Uit: één front en één indeling over de hele kast. Aan: je kiest per tussenruimte het front, de laden of de leggers.</div></div>
+          <div id="heelvelden">
+            <div class="naast">
+              <div class="veld"><label for="f-front">Front</label><select id="f-front"></select></div>
+              <div class="veld" id="scharnierveld"><label for="f-scharnier">Scharnieren</label><select id="f-scharnier"><option value="L">Links</option><option value="R">Rechts</option></select></div>
+            </div>
+            <div class="veld" id="ladenveld"><label for="f-laden">Ladefronten van onder naar boven (hoogtes, of alleen het aantal)</label><input type="text" id="f-laden" placeholder="bv. 287 157 127 107 107 of 4"><div class="klein" id="ladeninfo"></div><div class="ladeh" id="ladeh"></div></div>
+            <div class="veld"><label for="f-leggers">Aantal leggers</label><input type="number" id="f-leggers" min="0" max="12" step="1"></div>
+          </div>
+          <div id="zonelijst"></div>
+          <div class="naast">
+            <div class="veld" id="scharniertypeveld"><label for="f-scharnierType">Type scharnier</label><select id="f-scharnierType"></select></div>
+            <div class="veld" id="dragerveld"><label for="f-drager">Legplankdrager</label><select id="f-drager"></select></div>
+          </div>
+          <div class="naast">
+            <div class="veld" id="legrakleurveld"><label for="f-legraKleur">Kleur Legrabox</label><select id="f-legraKleur"></select></div>
+            <div class="veld" id="tiponveld"><label>&nbsp;</label><label class="vink"><input type="checkbox" id="f-tipon"> Laden met Tip-on (in plaats van standaard)</label></div>
+          </div>
+        </div>
+        <div class="vak">
+          <h2 style="font-size:17px">4. Materiaal</h2>
+          <div class="veld"><label for="f-corpus">Corpus</label><input type="text" id="f-corpus" list="platen"></div>
+          <div class="naast">
+            <div class="veld"><label for="f-frontMat">Fronten</label><input type="text" id="f-frontMat" list="platen" placeholder="zoals het corpus"></div>
+            <div class="veld"><label for="f-rugMat">Rug</label><input type="text" id="f-rugMat" list="platen" placeholder="zoals het corpus"></div>
+          </div>
+          <datalist id="platen"></datalist>
+          <div class="veld"><label class="vink"><input type="checkbox" id="f-nerf"> Nerf volgen (houtdecor of fineer)</label><div class="klein">De nerf loopt in de lengte van elk stuk: verticaal op zijden en deuren, horizontaal op bodem en ladefronten. De nesting draait die stukken dan niet een kwartslag.</div></div>
+          <div class="klein">Staat de dikte in de naam van het frontmateriaal (bv. 18.6mm), dan rekent de app daarmee. Kies je een rug met de dikte in de naam (bv. 8mm), dan vult de app "Dikte rug" in.</div>
+        </div>
+      </div>
+      <div>
+        <div class="vak">
+          <div class="kbalk" style="margin-bottom:6px"><b id="beeldtitel"></b><label class="vink" style="font-weight:400"><input type="checkbox" id="b-front" checked> fronten tonen</label><span class="klein">Sleep om te draaien.</span></div>
+          <canvas id="beeld" width="900" height="440"></canvas>
+        </div>
+        <div id="meldingen"></div>
+        <div class="vak">
+          <h2>Stukken van deze kast</h2>
+          <div style="overflow:auto"><table class="t"><thead><tr><th>Stuk</th><th>Materiaal</th><th class="r">Lengte</th><th class="r">Breedte</th><th class="r">Dikte</th><th class="r">Aantal</th><th>Kanten</th><th class="r">Bewerkingen</th></tr></thead><tbody id="stukken"></tbody></table></div>
+        </div>
+        <div class="vak">
+          <h2>Beslag van deze kast</h2>
+          <table class="t"><thead><tr><th>Artikel</th><th class="r">Aantal</th></tr></thead><tbody id="beslag"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="p-plan" hidden>
+    <div class="vak">
+      <h2>Grondplan</h2>
+      <div class="kbalk">
+        <div class="veld" style="margin:0"><label for="r-b">Ruimte breed (mm)</label><input type="number" id="r-b" min="500" max="30000" step="10" style="width:130px"></div>
+        <div class="veld" style="margin:0"><label for="r-d">Ruimte diep (mm)</label><input type="number" id="r-d" min="500" max="30000" step="10" style="width:130px"></div>
+        <button class="knop klein" id="r-rij">Kasten op een rij tegen de achterwand</button>
+        <span class="klein">Sleep een kast op het plan: ze klikt vast tegen een wand of tegen een andere kast. Een kast met aantal 2 of meer staat één keer op het plan.</span>
+      </div>
+      <div class="kbalk" id="planknoppen">
+        <b id="r-kast"></b>
+        <button class="knop klein" id="r-links" type="button">Draai links</button>
+        <button class="knop klein" id="r-rechts" type="button">Draai rechts</button>
+        <div class="veld" style="margin:0"><label for="r-z">Hoogte vanaf de vloer (mm)</label><input type="number" id="r-z" min="0" max="3000" step="1" style="width:130px"></div>
+        <button class="knop klein" id="r-stapel" type="button">Op de kast eronder zetten</button>
+        <button class="knop klein" id="r-vloer" type="button">Op de vloer zetten</button>
+        <span class="klein" id="r-meld"></span>
+      </div>
+      <canvas id="plan" width="1200" height="380"></canvas>
+    </div>
+    <div class="vak">
+      <div class="kbalk" style="margin-bottom:6px"><b>3D van de ruimte</b><span class="klein">Sleep om te draaien.</span></div>
+      <canvas id="beeld2" width="1200" height="480" style="width:100%;height:480px;display:block;border-radius:6px;background:var(--grijs-licht);cursor:grab;touch-action:none"></canvas>
+    </div>
+  </section>
+
+  <section id="p-over" hidden>
+    <div class="vak">
+      <div class="kbalk" style="margin-bottom:6px"><h2 style="margin:0">Overzicht van de kasten</h2><button class="knop klein" id="o-druk" type="button">Afdrukken</button></div>
+      <div style="overflow:auto"><table class="t"><thead><tr><th>Kast</th><th></th><th>Naam of plaats</th><th class="r">Aantal</th><th>Breedte × hoogte × diepte</th><th>Beschrijving</th><th>Materiaal</th><th>Op het grondplan</th></tr></thead><tbody id="overzicht"></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="p-lijst" hidden>
+    <div id="meldingen2"></div>
+    <div class="vak">
+      <h2>Programma's voor de nesting</h2>
+      <p class="klein" style="margin-top:0">Gelijke stukken krijgen één programma, zoals bij TopSolid. De nummers hieronder zijn de volgorde; bij "Naar productie" krijgt elk programma zijn nummer met het projectnummer erachter.</p>
+      <div style="overflow:auto"><table class="t"><thead><tr><th class="r">Nr</th><th>Stuk</th><th>Materiaal</th><th class="r">Lengte</th><th class="r">Breedte</th><th class="r">Dikte</th><th class="r">Aantal</th><th>Kasten</th><th>Route</th><th class="r">Bewerkingen</th></tr></thead><tbody id="programmas"></tbody></table></div>
+    </div>
+    <div class="vak">
+      <h2>Beslag van alle kasten</h2>
+      <table class="t"><thead><tr><th>Artikel</th><th class="r">Aantal</th></tr></thead><tbody id="beslagalles"></tbody></table>
+    </div>
+    <div class="vak">
+      <h2>Waar de regels vandaan komen</h2>
+      <p class="klein" style="margin-top:0">De maten, de boringen en de frezingen zijn afgeleid uit het voorbeeldproject 001VB (12 kasten uit TopSolid). Deze punten staan niet in dat voorbeeld en zijn een aanname:</p>
+      <ul id="aannames" class="klein"></ul>
+    </div>
+  </section>
+</main>
+<script src="kastcfg.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
+  var g1 = function(v){ return String(Math.round(v * 10) / 10).replace('.', ','); };
+  var MODULE = /[?&]module=1(&|$)/.test(location.search) && window.parent !== window;
+  var K = window.KastCfg;
+  var kasten = [], nu = 0, ruimte = {b: 4000, d: 3000};
+  var hoek = {a: -0.6, b: 0.35}, hoek2 = {a: -0.7, b: 0.5};
+  var BEWAAR = 'asb-kastcfg';
+
+  function vul(sel, obj){ sel.innerHTML = Object.keys(obj).map(function(k){ return '<option value="' + k + '">' + esc(obj[k]) + '</option>'; }).join(''); }
+  vul($('f-verbinder'), K.VERBINDERS); vul($('f-boven'), K.BOVEN); vul($('f-rug'), K.RUGGEN); vul($('f-front'), K.FRONTEN); vul($('f-drager'), K.DRAGERS); vul($('f-scharnierType'), K.SCHARNIEREN); vul($('f-legraKleur'), K.LEGRAKLEUREN);
+  $('aannames').innerHTML = K.AANNAMES.map(function(a){ return '<li>' + esc(a) + '</li>'; }).join('');
+
+  function nieuweKast(basis){ var k = Object.assign({}, K.STANDAARD, basis || {}); k.laden = (k.laden || []).slice(); k.ladeH = (k.ladeH || []).slice(); k.vast = (k.vast || []).slice(); k.zones = JSON.parse(JSON.stringify(k.zones || [])); k.naam = basis && basis.naam ? basis.naam : ''; delete k.nr; return k; }
+  function nummer(){ kasten.forEach(function(k, i){ k.nr = 'K' + (i + 1); }); }
+  var standKlok = null;
+  function bewaarLokaal(){ if (!MODULE) return; clearTimeout(standKlok); standKlok = setTimeout(function(){ window.parent.postMessage({asbKast: 'stand', kasten: kasten, ruimte: ruimte, fouten: K.project(kasten).fouten.length}, location.origin); }, 300); }
+
+  // ---------- formulier ----------
+  var VELDEN = ['naam', 'b', 'h', 'd', 'aantal', 'verbinder', 'sokkel', 'boven', 'greepH', 'greepD', 'greepFront', 'rug', 'rugDikte', 'rugTerug', 'front', 'scharnier', 'scharnierType', 'legraKleur', 'leggers', 'drager', 'corpus', 'frontMat', 'rugMat'];
+  var getal = function(v){ var x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : 0; };
+  var getallen = function(t){ return String(t).split(/[\s;\/+]+/).map(function(x){ return parseFloat(x.replace(',', '.')); }).filter(function(x){ return x > 0; }); };
+  var ladenTal = function(l){ l = l || []; return l.length === 1 && l[0] <= 12 && Math.round(l[0]) === l[0] ? l[0] : l.length; };
+  var isLade = function(fr){ return fr === 'legrabox' || fr === 'movento'; };
+  var leegZone = function(){ return {front: 'geen', scharnier: 'L', laden: [], ladeH: [], leggers: 0}; };
+  function vastGoed(k){ return (k.vast || []).filter(function(x){ return x > 0; }); }
+  function zoneMode(k){ return !!k.perZone && vastGoed(k).length > 0; }
+  // 7.64: de hoogte van de Legrabox per lade: één keuzelijst per lade, van onder naar boven
+  function zetLadeH(el, front, laden, waarden){
+    var n = front === 'legrabox' ? ladenTal(laden) : 0, sleutel = front + ':' + n; if (el.dataset.stand === sleutel) return; el.dataset.stand = sleutel;
+    var uit = n ? '<span class="klein" style="width:100%">Hoogte van de Legrabox per lade (automatisch = de app kiest volgens het front):</span>' : '';
+    for (var i = 0; i < n; i++) uit += '<label>Lade ' + (i + 1) + (i === 0 ? ' (onder)' : '') + ' <select data-lh="' + i + '"><option value="">automatisch</option>' + Object.keys(K.LEGRAHOOGTES).map(function(h){ return '<option value="' + h + '"' + ((waarden || [])[i] === h ? ' selected' : '') + '>' + esc(K.LEGRAHOOGTES[h]) + '</option>'; }).join('') + '</select></label>';
+    el.innerHTML = uit;
+  }
+  function leesLadeH(el, oud){ var s = el.querySelectorAll('[data-lh]'); return s.length ? Array.prototype.map.call(s, function(x){ return x.value; }) : (oud || []); }
+  // 7.64: de vaste traversen als lijst, en per tussenruimte een eigen blok
+  function bouwVast(){ var k = kasten[nu]; $('vastlijst').innerHTML = (k.vast || []).map(function(v, i){ return '<div class="vastrij"><span>Travers ' + (i + 1) + '</span><input type="number" min="0" max="2700" step="1" data-vast="' + i + '" value="' + (v > 0 ? v : '') + '" placeholder="bv. 268" aria-label="Hoogte van vaste travers ' + (i + 1) + '"><span class="klein">mm</span><button class="knop klein" type="button" data-vastweg="' + i + '">Weg</button></div>'; }).join('') || '<div class="klein" style="margin-bottom:6px">Geen vaste travers.</div>'; }
+  function bouwZones(){
+    var k = kasten[nu], el = $('zonelijst'); if (!zoneMode(k)){ el.innerHTML = ''; el.dataset.stand = ''; return; }
+    var n = vastGoed(k).length + 1, uit = '', i; k.zones = k.zones || []; while (k.zones.length < n) k.zones.push(leegZone());
+    for (i = n - 1; i >= 0; i--){ var z = k.zones[i];
+      uit += '<div class="zone" data-z="' + i + '"><h3>Tussenruimte ' + (i + 1) + (i === 0 ? ' (onderaan)' : i === n - 1 ? ' (bovenaan)' : '') + ' <span class="klein" data-zinfo style="font-weight:400"></span></h3>'
+        + '<div class="naast"><div class="veld"><label>Front</label><select data-zf="front" aria-label="Front van tussenruimte ' + (i + 1) + '">' + K.ZONEFRONTEN.map(function(fr){ return '<option value="' + fr + '"' + (z.front === fr ? ' selected' : '') + '>' + esc(K.FRONTEN[fr]) + '</option>'; }).join('') + '</select></div>'
+        + '<div class="veld" data-zs><label>Scharnieren</label><select data-zf="scharnier"><option value="L"' + (z.scharnier !== 'R' ? ' selected' : '') + '>Links</option><option value="R"' + (z.scharnier === 'R' ? ' selected' : '') + '>Rechts</option></select></div></div>'
+        + '<div class="veld" data-zl><label>Ladefronten van onder naar boven (hoogtes, of alleen het aantal)</label><input type="text" data-zf="laden" value="' + esc((z.laden || []).join(' ')) + '" placeholder="bv. 157 127 107 of 3"><div class="ladeh" data-zh></div></div>'
+        + '<div class="veld" data-zg><label>Aantal leggers</label><input type="number" data-zf="leggers" min="0" max="12" step="1" value="' + (z.leggers || 0) + '"></div></div>'; }
+    el.innerHTML = uit; el.dataset.stand = String(n);
+  }
+  function naarForm(){
+    var k = kasten[nu]; if (!k) return;
+    VELDEN.forEach(function(v){ $('f-' + v).value = k[v] == null ? '' : k[v]; });
+    $('f-greep').checked = !!k.greep; $('f-nerf').checked = !!k.nerf; $('f-tipon').checked = !!k.tipon; $('f-perZone').checked = !!k.perZone; $('f-laden').value = (k.laden || []).join(' ');
+    if (k.frontMat === k.corpus) $('f-frontMat').value = ''; if (k.rugMat === k.corpus) $('f-rugMat').value = '';
+    bouwVast(); $('zonelijst').dataset.stand = 'x'; $('ladeh').dataset.stand = '';
+    zichtbaar();
+  }
+  function zichtbaar(){
+    var k = kasten[nu]; if (!k) return; var zm = zoneMode(k), nVast = vastGoed(k).length;
+    $('greepvelden').hidden = !k.greep; $('rugterugveld').style.visibility = k.rug === 'groef' ? 'visible' : 'hidden'; $('rugdikteveld').style.visibility = k.rug === 'geen' ? 'hidden' : 'visible';
+    $('perzoneveld').hidden = nVast === 0; $('heelvelden').hidden = zm;
+    if (zm ? $('zonelijst').dataset.stand !== String(nVast + 1) : $('zonelijst').innerHTML !== '') bouwZones();
+    $('scharnierveld').style.visibility = k.front === 'deur1' ? 'visible' : 'hidden'; $('ladenveld').hidden = !isLade(k.front);
+    zetLadeH($('ladeh'), k.front, k.laden, k.ladeH);
+    Array.prototype.forEach.call(document.querySelectorAll('#zonelijst .zone'), function(el){ var z = k.zones[+el.dataset.z]; if (!z) return;
+      el.querySelector('[data-zs]').style.visibility = z.front === 'deur1' ? 'visible' : 'hidden'; el.querySelector('[data-zl]').hidden = !isLade(z.front); el.querySelector('[data-zg]').hidden = isLade(z.front);
+      zetLadeH(el.querySelector('[data-zh]'), z.front, z.laden, z.ladeH); });
+    var alle = zm ? k.zones.slice(0, nVast + 1) : [{front: k.front, leggers: k.leggers}];
+    $('scharniertypeveld').style.visibility = alle.some(function(z){ return z.front === 'deur1' || z.front === 'deur2'; }) ? 'visible' : 'hidden';
+    $('dragerveld').style.visibility = alle.some(function(z){ return z.leggers > 0 && !(zm && isLade(z.front)); }) ? 'visible' : 'hidden';
+    $('legrakleurveld').style.visibility = alle.some(function(z){ return z.front === 'legrabox'; }) ? 'visible' : 'hidden';
+    $('tiponveld').style.visibility = alle.some(function(z){ return isLade(z.front); }) ? 'visible' : 'hidden';
+    $('ruginfo').textContent = k.rug !== 'geen' && k.rugDikte > 10 ? 'Rug dikker dan 10 mm: de app voorziet Spax-M 4x60 in plaats van de rugschroef.' : '';
+  }
+  function uitForm(e){
+    var k = kasten[nu]; if (!k) return; var doel = e && e.target;
+    ['naam', 'verbinder', 'boven', 'rug', 'front', 'scharnier', 'scharnierType', 'legraKleur', 'drager', 'corpus', 'frontMat', 'rugMat'].forEach(function(v){ k[v] = $('f-' + v).value.trim(); });
+    ['b', 'h', 'd', 'aantal', 'sokkel', 'greepH', 'greepD', 'greepFront', 'rugDikte', 'rugTerug', 'leggers'].forEach(function(v){ k[v] = getal($('f-' + v).value); });
+    k.greep = $('f-greep').checked; k.nerf = $('f-nerf').checked; k.tipon = $('f-tipon').checked; k.perZone = $('f-perZone').checked;
+    k.laden = getallen($('f-laden').value); k.ladeH = leesLadeH($('ladeh'), k.ladeH);
+    k.vast = Array.prototype.map.call(document.querySelectorAll('#vastlijst [data-vast]'), function(x){ return getal(x.value); });
+    Array.prototype.forEach.call(document.querySelectorAll('#zonelijst .zone'), function(el){ var z = (k.zones || [])[+el.dataset.z]; if (!z) return;
+      z.front = el.querySelector('[data-zf="front"]').value; z.scharnier = el.querySelector('[data-zf="scharnier"]').value; z.laden = getallen(el.querySelector('[data-zf="laden"]').value);
+      z.leggers = Math.max(0, Math.round(getal(el.querySelector('[data-zf="leggers"]').value))); z.ladeH = leesLadeH(el.querySelector('[data-zh]'), z.ladeH); });
+    if (!k.corpus) k.corpus = K.STANDAARD.corpus;
+    if (e && e.type === 'change' && doel && doel.id === 'f-rugMat'){ var m = /(\d+(?:[.,]\d+)?)\s*mm\b/i.exec(k.rugMat); if (m){ k.rugDikte = getal(m[1]); $('f-rugDikte').value = k.rugDikte; } }   // de dikte uit de naam van de gekozen rug
+    if (e && e.type === 'change' && doel && doel.dataset && doel.dataset.vast != null){ k.vast.sort(function(a, b){ return (a > 0 ? a : 1e9) - (b > 0 ? b : 1e9); }); bouwVast(); }   // de traversen van onder naar boven
+    zichtbaar(); toon(); bewaarLokaal();
+  }
+  var vanForm = function(e){ var t = e.target, d = t.dataset || {}; if ((t.id && t.id.indexOf('f-') === 0) || d.zf != null || d.lh != null || d.vast != null) uitForm(e); };
+  document.querySelector('#p-kast').addEventListener('input', vanForm);
+  document.querySelector('#p-kast').addEventListener('change', vanForm);
+  $('v-plus').onclick = function(){ var k = kasten[nu]; if (!k) return; k.vast = (k.vast || []).concat([0]); bouwVast(); var v = document.querySelectorAll('#vastlijst [data-vast]'); if (v.length) v[v.length - 1].focus(); };
+  $('vastlijst').addEventListener('click', function(e){ var b = e.target.closest('[data-vastweg]'), k = kasten[nu]; if (!b || !k) return; var i = +b.dataset.vastweg, goed = k.vast[i] > 0;
+    k.vast.splice(i, 1); if (goed && k.zones && k.zones.length > 1) k.zones.splice(Math.min(i + 1, k.zones.length - 1), 1);   // de tussenruimte boven die travers valt weg
+    bouwVast(); $('zonelijst').dataset.stand = 'x'; zichtbaar(); toon(); bewaarLokaal(); });
+
+  // ---------- 3D: dozen tekenen, van achter naar voor ----------
+  var KLEUR = {zijdeL: '#d9d2c3', zijdeR: '#d9d2c3', bodem: '#cfc7b6', travers: '#cfc7b6', vast: '#c9c0ad', bladlat: '#c9c0ad', bladlatv: '#c9c0ad', rug: '#ece7dc', legplank: '#e2dccd', deur: '#7fa6c4', ladefront: '#7fa6c4',
+    ladezijde: '#b8a98a', ladeachter: '#b8a98a', ladevoor: '#b8a98a', ladebodem: '#8d8f92', vloer: '#c3cabf', poot: '#3a3d40', legra: '#6f757b', greep: '#b4b9bd'};
+  function tint(hex, f){ var n = parseInt(hex.slice(1), 16), r = Math.min(255, Math.round(((n >> 16) & 255) * f)), g = Math.min(255, Math.round(((n >> 8) & 255) * f)), b = Math.min(255, Math.round((n & 255) * f)); return 'rgb(' + r + ',' + g + ',' + b + ')'; }
+  // dozen: [{x, y, z, dx, dy, dz, rol, front}] in mm; x naar rechts, y naar achter, z omhoog
+  function teken(canvas, dozen, h, metFront){
+    var c = canvas.getContext('2d'), W = canvas.width, H = canvas.height; c.clearRect(0, 0, W, H);
+    var d = dozen.filter(function(o){ return metFront || !o.front; }); if (!d.length) return;
+    var ca = Math.cos(h.a), sa = Math.sin(h.a), cb = Math.cos(h.b), sb = Math.sin(h.b);
+    var mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+    d.forEach(function(o){ [[o.x, o.y, o.z], [o.x + o.dx, o.y + o.dy, o.z + o.dz]].forEach(function(p){ for (var i = 0; i < 3; i++){ if (p[i] < mn[i]) mn[i] = p[i]; if (p[i] > mx[i]) mx[i] = p[i]; } }); });
+    var mid = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
+    // kijken: eerst draaien rond de verticale as (a), dan kantelen (b). Scherm: X naar rechts, Y omhoog, diepte D (groter = verder weg)
+    var P = function(x, y, z){ x -= mid[0]; y -= mid[1]; z -= mid[2]; var x1 = x * ca - y * sa, y1 = x * sa + y * ca; return [x1, z * cb + y1 * sb, y1 * cb - z * sb]; };
+    var straal = 0; [mn, mx].forEach(function(){ for (var i = 0; i < 8; i++){ var q = P(i & 1 ? mx[0] : mn[0], i & 2 ? mx[1] : mn[1], i & 4 ? mx[2] : mn[2]); straal = Math.max(straal, Math.abs(q[0]) / (W / 2 - 20), Math.abs(q[1]) / (H / 2 - 20)); } });
+    var s = 1 / (straal || 1), vormen = [], vorm = null;   // een vorm = één doos of één ronde schijf, met haar zichtbare vlakken
+    // een vlak erbij: punten in mm, n = de richting waarin het vlak kijkt; weg van de kijker = niet tekenen
+    var vlak = function(punten, n, kleur, glas, vooraan){
+      var ny = n[0] * sa + n[1] * ca, nd = ny * cb - n[2] * sb; if (nd >= 0) return;
+      var pts = punten.map(function(p){ return P(p[0], p[1], p[2]); }), diep = 0; pts.forEach(function(p){ diep += p[2]; }); diep /= pts.length;
+      vorm.vlakken.push({pts: pts, kleur: kleur, glas: !!glas});
+    };
+    var begin = function(x0, y0, z0, x1, y1, z1, eerst){ var m = P((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); vorm = {mn: [x0, y0, z0], mx: [x1, y1, z1], diep: m[2], eerst: !!eerst, vlakken: []}; vormen.push(vorm); };
+    var doos = function(o, kl, vooraan){
+      var x0 = o.x, x1 = o.x + o.dx, y0 = o.y, y1 = o.y + o.dy, z0 = o.z, z1 = o.z + o.dz; begin(x0, y0, z0, x1, y1, z1, vooraan != null);
+      vlak([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], tint(kl, 0.92), o.front, vooraan); vlak([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [0, 1, 0], tint(kl, 0.78), o.front, vooraan);
+      vlak([[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], [-1, 0, 0], tint(kl, 0.84), o.front, vooraan); vlak([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], [1, 0, 0], tint(kl, 0.84), o.front, vooraan);
+      vlak([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], tint(kl, 1.05), o.front, vooraan); vlak([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], [0, 0, -1], tint(kl, 0.7), o.front, vooraan);
+    };
+    // een ronde vorm (16 vlakjes rondom en een deksel), voor de sokkelpoot
+    var rond = function(cx, cy, r, z0, z1, kl){
+      var N = 16, i, top = []; begin(cx - r, cy - r, z0, cx + r, cy + r, z1);
+      for (i = 0; i < N; i++){ var a0 = i / N * 2 * Math.PI, a1 = (i + 1) / N * 2 * Math.PI, am = (a0 + a1) / 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        vlak([[cx + r * c0, cy + r * s0, z0], [cx + r * c1, cy + r * s1, z0], [cx + r * c1, cy + r * s1, z1], [cx + r * c0, cy + r * s0, z1]], [Math.cos(am), Math.sin(am), 0], tint(kl, 0.8 + 0.35 * Math.cos(am - h.a - 2.2)), false);
+        top.push([cx + r * c0, cy + r * s0, z1]); }
+      vlak(top, [0, 0, 1], tint(kl, 1.25), false);
+    };
+    d.forEach(function(o){
+      var kl = o.kleur || KLEUR[o.rol] || '#cccccc';   // 7.64: de Legrabox in haar eigen kleur
+      if (o.rol === 'poot'){   // stelpoot: voetplaat, schacht en montageplaat onder de bodem
+        var cx = o.x + o.dx / 2, cy = o.y + o.dy / 2, zb = o.z, zt = o.z + o.dz, voet = Math.min(8, o.dz / 4), plaat = Math.min(6, o.dz / 5);
+        rond(cx, cy, 34, zb, zb + voet, kl); rond(cx, cy, 15, zb + voet, zt - plaat, '#55595d'); doos({x: cx - 38, y: cy - 38, z: zt - plaat, dx: 76, dy: 76, dz: plaat}, kl);
+      } else doos(o, kl, o.rol === 'vloer' ? 1e9 : null);
+    });
+    // de volgorde van tekenen: van ver naar dichtbij. Twee vormen die naast, achter of boven elkaar liggen, scheidt een recht vlak;
+    // de vorm aan de kant van de kijker kan nooit achter de andere zitten. Daaruit volgt een volgorde die ook klopt voor lange stukken.
+    var g = [sa * cb, ca * cb, -sb], n = vormen.length, na = [], open = [], i, j, as;
+    for (i = 0; i < n; i++){ na.push([]); open.push(0); }
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++){ var A = vormen[i], B = vormen[j], voor = 0;   // voor: 1 = A dichter bij de kijker dan B, -1 = omgekeerd
+      if (A.eerst !== B.eerst) voor = A.eerst ? -1 : 1;
+      else for (as = 0; as < 3 && !voor; as++){ if (Math.abs(g[as]) < 1e-6) continue; if (A.mx[as] <= B.mn[as] + 0.01) voor = g[as] > 0 ? 1 : -1; else if (B.mx[as] <= A.mn[as] + 0.01) voor = g[as] > 0 ? -1 : 1; }
+      if (voor === 1){ na[j].push(i); open[i]++; } else if (voor === -1){ na[i].push(j); open[j]++; } }
+    var klaar = [], gedaan = [], rest = n;
+    while (rest > 0){ var kies = -1;
+      for (i = 0; i < n; i++) if (!gedaan[i] && open[i] === 0 && (kies < 0 || vormen[i].diep > vormen[kies].diep)) kies = i;
+      if (kies < 0) for (i = 0; i < n; i++) if (!gedaan[i] && (kies < 0 || vormen[i].diep > vormen[kies].diep)) kies = i;   // een kring: de verste eerst
+      gedaan[kies] = true; rest--; klaar.push(vormen[kies]); na[kies].forEach(function(q){ open[q]--; }); }
+    klaar.forEach(function(v){ v.vlakken.forEach(function(f){ c.beginPath(); f.pts.forEach(function(p, i){ var X = W / 2 + p[0] * s, Y = H / 2 - p[1] * s; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); c.closePath();
+      c.globalAlpha = f.glas ? 0.72 : 1; c.fillStyle = f.kleur; c.fill(); c.globalAlpha = 1; c.strokeStyle = f.pts.length > 4 ? 'rgba(40,50,44,.2)' : 'rgba(40,50,44,.55)'; c.lineWidth = 1; c.stroke(); }); });
+  }
+  function sleep(canvas, h, opnieuw){ var vast = null;
+    canvas.addEventListener('pointerdown', function(e){ vast = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', function(e){ if (!vast) return; h.a += (e.clientX - vast[0]) * 0.01; h.b = Math.max(-0.2, Math.min(1.4, h.b + (e.clientY - vast[1]) * 0.01)); vast = [e.clientX, e.clientY]; opnieuw(); });
+    canvas.addEventListener('pointerup', function(){ vast = null; }); canvas.addEventListener('pointercancel', function(){ vast = null; }); }
+  function metPoten(r){ return r.dozen; }   // de sokkelpoten en de Legrabox-laden zitten sinds 7.61 in de dozen van de kastmotor
+
+  // ---------- tonen ----------
+  var laatste = null;
+  function toon(){
+    nummer();
+    var alle = kasten.map(function(k){ return K.bouw(k); });
+    $('kastlijst').innerHTML = kasten.map(function(k, i){ var r = alle[i]; return '<button class="kastknop" data-i="' + i + '" aria-current="' + (i === nu) + '"><b>' + esc(k.nr) + '</b> ' + (k.aantal > 1 ? '<span class="klein">× ' + k.aantal + '</span> ' : '') + esc(k.naam || '') + '<br><span class="klein">' + g1(k.b) + ' × ' + g1(k.h) + ' × ' + g1(k.d) + '</span>' + (r.fouten.length ? '<br><span class="fout">klopt niet</span>' : r.waarschuwingen.length ? '<br><span class="klein" style="color:var(--amber)">let op</span>' : '') + '</button>'; }).join('');
+    var k = kasten[nu], r = alle[nu]; laatste = r; if (!k) return;
+    $('kasttitel').textContent = 'Kast ' + k.nr; $('beeldtitel').textContent = k.nr + (k.naam ? ' · ' + k.naam : '');
+    $('mateninfo').textContent = r.fouten.length ? '' : 'Binnen ' + g1(r.maten.bb) + ' breed.' + (k.front && k.front !== 'geen' ? ' Met front ' + g1(r.maten.totaalDiep) + ' diep.' : '') + (k.sokkel > 0 ? ' Corpus ' + g1(r.maten.hs) + ' hoog op een sokkel van ' + g1(k.sokkel) + '.' : '');
+    var zi = r.zones || [], letters = function(z){ return z && z.ladeLetters && z.ladeLetters.length ? ' Legrabox van onder naar boven: ' + z.ladeLetters.join(' ') + '.' : ''; };
+    $('ladeninfo').textContent = isLade(k.front) && !zoneMode(k) && !r.fouten.length && zi[0] ? 'Samen moeten de fronten ' + g1(zi[0].frontHoogte) + ' mm zijn, met 3 mm ertussen.' + letters(zi[0]) : '';
+    Array.prototype.forEach.call(document.querySelectorAll('#zonelijst .zone'), function(el){ var z = zi[+el.dataset.z], i = el.querySelector('[data-zinfo]'); i.textContent = z && !z.heel ? '· vrije hoogte ' + g1(z.vrij) + ' mm · front ' + g1(z.frontHoogte) + ' mm' + (z.ladeLetters.length ? ' ·' + letters(z) : '') : ''; });
+    $('meldingen').innerHTML = r.fouten.map(function(f){ return '<div class="meld fout">' + esc(f) + '</div>'; }).join('') + r.waarschuwingen.map(function(f){ return '<div class="meld">' + esc(f) + '</div>'; }).join('') + (!r.fouten.length && !r.waarschuwingen.length ? '<div class="meld goed">Controle: geen boring of frezing raakt een andere, en alles ligt binnen het stuk.</div>' : '');
+    var kant = function(o){ var n = ['l1', 'l2', 'b1', 'b2'].filter(function(x){ return o.kanten[x]; }).length; return n === 4 ? 'rondom' : n ? n + (n === 1 ? ' kant' : ' kanten') : ''; };
+    $('stukken').innerHTML = r.onderdelen.map(function(o){ return '<tr><td>' + esc(o.naam) + '</td><td>' + esc(o.materiaal) + '</td><td class="r">' + g1(o.l) + '</td><td class="r">' + g1(o.b) + '</td><td class="r">' + g1(o.dikte) + '</td><td class="r">' + o.aantal + '</td><td>' + kant(o) + '</td><td class="r">' + (o.ops.length + (o.uitsparing ? 1 : 0)) + '</td></tr>'; }).join('') || '<tr><td colspan="8" class="klein">Vul eerst de maten in.</td></tr>';
+    $('beslag').innerHTML = r.beslag.map(function(b){ return '<tr><td>' + esc(b.tekst) + '</td><td class="r">' + b.aantal + '</td></tr>'; }).join('') || '<tr><td colspan="2" class="klein">Geen beslag.</td></tr>';
+    teken($('beeld'), r.fouten.length ? [] : metPoten(r, k), hoek, $('b-front').checked);
+    // alles samen
+    var p = K.project(kasten);
+    $('programmas').innerHTML = p.programmas.map(function(x){ return '<tr><td class="r">' + x.nr + '</td><td>' + esc(x.naam) + '</td><td>' + esc(x.materiaal) + '</td><td class="r">' + g1(x.l) + '</td><td class="r">' + g1(x.b) + '</td><td class="r">' + g1(x.dikte) + '</td><td class="r">' + x.aantal + '</td><td>' + esc(x.kasten.map(function(q){ return q.kast; }).filter(function(v, i, a){ return a.indexOf(v) === i; }).join(' ')) + '</td><td>' + esc(x.route) + '</td><td class="r">' + (x.ops.length + (x.uitsparing ? 1 : 0)) + '</td></tr>'; }).join('');
+    $('beslagalles').innerHTML = p.beslag.map(function(b){ return '<tr><td>' + esc(b.tekst) + '</td><td class="r">' + b.aantal + '</td></tr>'; }).join('');
+    $('meldingen2').innerHTML = p.fouten.map(function(f){ return '<div class="meld fout">' + esc(f) + '</div>'; }).join('') + p.waarschuwingen.map(function(f){ return '<div class="meld">' + esc(f) + '</div>'; }).join('');
+    $('stand').textContent = kasten.length + (kasten.length === 1 ? ' kast' : ' kasten') + ' · ' + p.stukken.reduce(function(t, s){ return t + s.aantal; }, 0) + ' stukken · ' + p.programmas.length + ' programma\'s';
+    $('k-module').disabled = p.fouten.length > 0;
+    tekenPlan(alle); toonOverzicht(alle);
+  }
+  // 7.64: overzicht van alle kasten met hun beschrijving
+  var KANT = ['front naar voor', 'front naar links', 'front naar de achterwand', 'front naar rechts'];
+  function toonOverzicht(alle){
+    if ($('p-over').hidden) return;
+    $('overzicht').innerHTML = kasten.map(function(k, i){ var r = alle[i], n = K.normaal(k), pl = k.plaats || {};
+      return '<tr><td><b>' + esc(k.nr) + '</b></td><td><canvas class="okast" width="380" height="300" data-okast="' + i + '"></canvas></td><td>' + esc(k.naam || '') + '</td><td class="r">' + (k.aantal || 1) + '</td><td>' + g1(k.b) + ' × ' + g1(k.h) + ' × ' + g1(k.d) + (r.maten.totaalDiep > k.d ? '<br><span class="klein">met front ' + g1(r.maten.totaalDiep) + ' diep</span>' : '') + '</td>'
+        + '<td>' + esc(K.omschrijf(k)).replace(/ · /g, '<br>') + (r.fouten.length ? '<br><span style="color:var(--rood);font-weight:600">Klopt niet: ' + esc(r.fouten.join(' ')) + '</span>' : r.waarschuwingen.length ? '<br><span class="klein" style="color:var(--amber)">Let op: ' + r.waarschuwingen.length + (r.waarschuwingen.length === 1 ? ' opmerking' : ' opmerkingen') + '</span>' : '') + '</td>'
+        + '<td>Corpus: ' + esc(n.corpus) + '<br>Front: ' + (K.heeftFront(k) ? esc(n.frontMat) : 'geen') + '<br>Rug: ' + (n.rug === 'geen' ? 'geen' : esc(n.rugMat) + ', ' + g1(n.rugDikte) + ' mm') + '</td>'
+        + '<td>' + (pl.z > 0 ? g1(pl.z) + ' mm boven de vloer' : 'op de vloer') + '<br><span class="klein">' + KANT[(((pl.hoek || 0) % 4) + 4) % 4] + '</span></td></tr>'; }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-okast]'), function(cv){ var r = alle[+cv.dataset.okast]; teken(cv, r.fouten.length ? [] : r.dozen, {a: -0.6, b: 0.35}, true); });
+  }
+  $('o-druk').onclick = function(){ document.body.classList.add('drukover'); window.print(); setTimeout(function(){ document.body.classList.remove('drukover'); }, 500); };
+  $('kastlijst').addEventListener('click', function(e){ var b = e.target.closest('[data-i]'); if (!b) return; nu = +b.dataset.i; naarForm(); toon(); });
+  $('k-plus').onclick = function(){ kasten.push(nieuweKast(kasten[nu] ? {corpus: kasten[nu].corpus, frontMat: kasten[nu].frontMat, rugMat: kasten[nu].rugMat, d: kasten[nu].d, h: kasten[nu].h} : null)); nu = kasten.length - 1; nummer(); naarForm(); toon(); bewaarLokaal(); $('f-b').focus(); };
+  $('k-kopie').onclick = function(){ if (!kasten[nu]) return; var k = JSON.parse(JSON.stringify(kasten[nu])); delete k.nr; delete k.calcNr; delete k.plaats; kasten.splice(nu + 1, 0, k); nu++; nummer(); naarForm(); toon(); bewaarLokaal(); };
+  $('k-weg').onclick = function(){ if (kasten.length <= 1 || !confirm('Kast ' + kasten[nu].nr + ' verwijderen?')) return; kasten.splice(nu, 1); nu = Math.max(0, nu - 1); nummer(); naarForm(); toon(); bewaarLokaal(); };
+  $('b-front').onchange = toon;
+  sleep($('beeld'), hoek, function(){ if (laatste && kasten[nu]) teken($('beeld'), laatste.fouten.length ? [] : metPoten(laatste, kasten[nu]), hoek, $('b-front').checked); });
+
+  // ---------- grondplan: elke kast heeft een plaats (x, y van haar linkerachterhoek, hoek in kwartslagen) ----------
+  function plaatsVan(k, i){ if (!k.plaats){ var x = 0; for (var j = 0; j < i; j++) x += kasten[j].b || 0; k.plaats = {x: x, y: 0, hoek: 0, z: 0}; } if (!(k.plaats.z > 0)) k.plaats.z = 0; return k.plaats; }
+  function diepVan(k){ return (k.d || 0) + (K.heeftFront(k) ? 21 : 0); }
+  function kwVan(k){ return (((k.plaats.hoek || 0) % 4) + 4) % 4; }
+  function voetVan(k){ var p = k.plaats, d = diepVan(k); return kwVan(k) % 2 ? {x: p.x, y: p.y, dx: d, dy: k.b || 0} : {x: p.x, y: p.y, dx: k.b || 0, dy: d}; }
+  function binnen(k){ var v = voetVan(k); k.plaats.x = Math.max(0, Math.min(ruimte.b - v.dx, k.plaats.x)); k.plaats.y = Math.max(0, Math.min(ruimte.d - v.dy, k.plaats.y)); }
+  function tekenPlan(alle){
+    if ($('p-plan').hidden) return;
+    var cv = $('plan'), c = cv.getContext('2d'), W = cv.width, H = cv.height; c.clearRect(0, 0, W, H);
+    var s = Math.min((W - 40) / ruimte.b, (H - 40) / ruimte.d), ox = (W - ruimte.b * s) / 2, oy = 20;
+    cv._s = s; cv._ox = ox; cv._oy = oy;
+    c.fillStyle = '#fff'; c.fillRect(ox, oy, ruimte.b * s, ruimte.d * s); c.strokeStyle = '#16211B'; c.lineWidth = 3; c.strokeRect(ox, oy, ruimte.b * s, ruimte.d * s);
+    c.font = '14px Barlow, sans-serif'; c.fillStyle = '#5C6B62'; c.fillText('achterwand · ' + g1(ruimte.b) + ' × ' + g1(ruimte.d) + ' mm', ox + 6, oy - 5);
+    kasten.forEach(function(k, i){ plaatsVan(k, i); });
+    // de laagste kast eerst, zodat een kast die erop staat erboven getekend wordt
+    kasten.map(function(k, i){ return i; }).sort(function(a, b){ return kasten[a].plaats.z - kasten[b].plaats.z || a - b; }).forEach(function(i){ var k = kasten[i], v = voetVan(k), kw = kwVan(k), hoog = k.plaats.z > 0;
+      c.fillStyle = i === nu ? '#DDEFE3' : hoog ? '#F3EEDD' : '#E9EDE8'; c.strokeStyle = i === nu ? '#23874A' : '#5C6B62'; c.lineWidth = 2; c.setLineDash(hoog ? [7, 4] : []); c.fillRect(ox + v.x * s, oy + v.y * s, v.dx * s, v.dy * s); c.strokeRect(ox + v.x * s, oy + v.y * s, v.dx * s, v.dy * s); c.setLineDash([]);
+      // de voorkant: een dikke lijn
+      c.beginPath(); c.lineWidth = 5; c.strokeStyle = '#1F5F8B'; var x0 = ox + v.x * s, y0 = oy + v.y * s, x1 = x0 + v.dx * s, y1 = y0 + v.dy * s;
+      if (kw === 0){ c.moveTo(x0, y1); c.lineTo(x1, y1); } else if (kw === 1){ c.moveTo(x0, y0); c.lineTo(x0, y1); } else if (kw === 2){ c.moveTo(x0, y0); c.lineTo(x1, y0); } else { c.moveTo(x1, y0); c.lineTo(x1, y1); } c.stroke();
+      c.fillStyle = '#16211B'; c.font = '600 15px Barlow, sans-serif'; c.fillText(k.nr + (hoog ? ' ↑' + g1(k.plaats.z) : ''), x0 + 5, y0 + (hoog ? 36 : 18)); });
+    // de knoppen voor de gekozen kast
+    var kn = kasten[nu]; if (kn){ $('r-kast').textContent = 'Gekozen: ' + kn.nr + (kn.naam ? ' · ' + kn.naam : ''); if (document.activeElement !== $('r-z')) $('r-z').value = kn.plaats.z || 0; }
+    // 3D van alles: elke kast op haar plaats en haar hoogte, gedraaid in kwartslagen
+    var dozen = [{rol: 'vloer', x: 0, y: -ruimte.d, z: -20, dx: ruimte.b, dy: ruimte.d, dz: 20}];
+    kasten.forEach(function(k, i){ var r = alle[i]; if (r.fouten.length) return; var v = voetVan(k), kw = kwVan(k), Dt = diepVan(k), B = k.b || 0, pz = k.plaats.z || 0;
+      metPoten(r, k).forEach(function(o){
+        // in de kast: lx van links, lb = afstand tot de achterkant van de kast. Op het plan: X naar rechts, Y van de achterwand naar voor.
+        var lx = o.x, lb = (k.d || 0) - (o.y + o.dy), q;
+        if (kw === 0) q = {x: v.x + lx, y: v.y + lb, dx: o.dx, dy: o.dy};                       // rug tegen de achterwand, front naar voor
+        else if (kw === 1) q = {x: v.x + Dt - lb - o.dy, y: v.y + lx, dx: o.dy, dy: o.dx};      // front naar links
+        else if (kw === 2) q = {x: v.x + B - lx - o.dx, y: v.y + Dt - lb - o.dy, dx: o.dx, dy: o.dy};   // front naar de achterwand
+        else q = {x: v.x + lb, y: v.y + B - lx - o.dx, dx: o.dy, dy: o.dx};                     // front naar rechts
+        dozen.push({rol: o.rol, front: o.front, kleur: o.kleur, x: q.x, y: -(q.y + q.dy), z: o.z + pz, dx: q.dx, dy: q.dy, dz: o.dz}); });
+    });
+    teken($('beeld2'), dozen, hoek2, true);
+  }
+  (function(){ var cv = $('plan'), vast = null;
+    var raak = function(e){ var r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * cv.width / r.width, my = (e.clientY - r.top) * cv.height / r.height, x = (mx - cv._ox) / cv._s, y = (my - cv._oy) / cv._s, uit = -1;
+      kasten.forEach(function(k, i){ var v = voetVan(k); if (x >= v.x && x <= v.x + v.dx && y >= v.y && y <= v.y + v.dy && (uit < 0 || k.plaats.z >= kasten[uit].plaats.z)) uit = i; }); return {i: uit, x: x, y: y}; };   // de bovenste kast eerst
+    cv.addEventListener('pointerdown', function(e){ var t = raak(e); if (t.i < 0) return; nu = t.i; vast = {i: t.i, dx: t.x - kasten[t.i].plaats.x, dy: t.y - kasten[t.i].plaats.y}; cv.setPointerCapture(e.pointerId); $('r-meld').textContent = ''; naarForm(); toon(); });
+    cv.addEventListener('pointermove', function(e){ if (!vast) return; var t = raak(e), k = kasten[vast.i], v = voetVan(k);
+      // vastklikken: tegen de wanden en tegen of in lijn met een andere kast, zodra de rand er dicht genoeg bij komt
+      var tol = Math.max(30, 14 / cv._s), wx = t.x - vast.dx, wy = t.y - vast.dy, kx = [0, ruimte.b - v.dx], ky = [0, ruimte.d - v.dy];
+      kasten.forEach(function(o, j){ if (j === vast.i) return; var q = voetVan(o);
+        if (wy < q.y + q.dy + tol && wy + v.dy > q.y - tol) kx.push(q.x - v.dx, q.x + q.dx, q.x, q.x + q.dx - v.dx);   // naast elkaar, of zijkanten in lijn
+        if (wx < q.x + q.dx + tol && wx + v.dx > q.x - tol) ky.push(q.y - v.dy, q.y + q.dy, q.y, q.y + q.dy - v.dy); });
+      var klik = function(w, lijst){ var best = null; lijst.forEach(function(c){ if (Math.abs(c - w) <= tol && (best == null || Math.abs(c - w) < Math.abs(best - w))) best = c; }); return best == null ? Math.round(w / 10) * 10 : best; };
+      k.plaats.x = Math.max(0, Math.min(ruimte.b - v.dx, klik(wx, kx))); k.plaats.y = Math.max(0, Math.min(ruimte.d - v.dy, klik(wy, ky))); toon(); });
+    var los = function(){ if (vast){ vast = null; bewaarLokaal(); } }; cv.addEventListener('pointerup', los); cv.addEventListener('pointercancel', los);
+    var draai = function(i, stap){ var k = kasten[i]; if (!k) return; k.plaats.hoek = (((k.plaats.hoek || 0) + stap) % 4 + 4) % 4; binnen(k); toon(); bewaarLokaal(); };
+    cv.addEventListener('dblclick', function(e){ var t = raak(e); if (t.i < 0) return; draai(t.i, 1); });
+    // 7.64: draaien met knoppen, een kast op hoogte zetten of op een andere kast stapelen
+    $('r-links').onclick = function(){ draai(nu, 1); }; $('r-rechts').onclick = function(){ draai(nu, -1); };
+    $('r-z').oninput = function(){ var k = kasten[nu]; if (!k) return; k.plaats.z = Math.max(0, Math.min(3000, getal($('r-z').value))); $('r-meld').textContent = ''; toon(); bewaarLokaal(); };
+    $('r-vloer').onclick = function(){ var k = kasten[nu]; if (!k) return; k.plaats.z = 0; $('r-meld').textContent = ''; toon(); bewaarLokaal(); };
+    $('r-stapel').onclick = function(){ var k = kasten[nu]; if (!k) return; var v = voetVan(k), best = -1, opp = 0;
+      kasten.forEach(function(o, j){ if (j === nu) return; var q = voetVan(o), ox = Math.min(v.x + v.dx, q.x + q.dx) - Math.max(v.x, q.x), oy = Math.min(v.y + v.dy, q.y + q.dy) - Math.max(v.y, q.y), a = ox > 0 && oy > 0 ? ox * oy : 0;
+        if (a > 0 && o.plaats.z + (o.h || 0) <= k.plaats.z + (k.h || 0) + 1e6 && (a > opp || (a === opp && best >= 0 && o.plaats.z > kasten[best].plaats.z))){ best = j; opp = a; } });
+      if (best < 0){ $('r-meld').textContent = 'Sleep ' + k.nr + ' eerst op het plan boven op de kast waar ze op moet staan.'; return; }
+      // staan er al kasten op elkaar op die plek, dan komt deze bovenop de hoogste
+      var top = 0; kasten.forEach(function(o, j){ if (j === nu) return; var q = voetVan(o); if (Math.min(v.x + v.dx, q.x + q.dx) - Math.max(v.x, q.x) > 0 && Math.min(v.y + v.dy, q.y + q.dy) - Math.max(v.y, q.y) > 0) top = Math.max(top, o.plaats.z + (o.h || 0)); });
+      k.plaats.z = top; $('r-meld').textContent = k.nr + ' staat nu op ' + g1(top) + ' mm, boven op ' + kasten[best].nr + '.'; toon(); bewaarLokaal(); };
+  })();
+  sleep($('beeld2'), hoek2, function(){ toon(); });
+  $('r-b').oninput = $('r-d').oninput = function(){ var b = parseFloat($('r-b').value), d = parseFloat($('r-d').value); if (b >= 500) ruimte.b = b; if (d >= 500) ruimte.d = d; toon(); bewaarLokaal(); };
+  $('r-rij').onclick = function(){ var x = 0; kasten.forEach(function(k){ k.plaats = {x: x, y: 0, hoek: 0}; x += k.b || 0; }); if (x > ruimte.b){ ruimte.b = Math.ceil(x / 100) * 100; $('r-b').value = ruimte.b; } toon(); bewaarLokaal(); };
+
+  // ---------- tabbladen ----------
+  document.querySelectorAll('.tab').forEach(function(t){ t.onclick = function(){ document.querySelectorAll('.tab').forEach(function(x){ x.setAttribute('aria-selected', x === t); });
+    ['kast', 'plan', 'over', 'lijst'].forEach(function(p){ $('p-' + p).hidden = p !== t.dataset.tab; }); toon(); }; });
+
+  // ---------- starten: los (bewaard in deze browser) of als module van een calculatie ----------
+  // 7.64: een kast van voor 7.64 kent "Front lager" nog niet en houdt haar front even hoog
+  function begin(lijst, r){ kasten = (lijst && lijst.length ? lijst : [nieuweKast()]).map(function(k){ return Object.assign(nieuweKast(k), {plaats: k.plaats}, lijst && lijst.length && k.greepFront == null ? {greepFront: 0} : {}); }); if (r && r.b) ruimte = r; nu = 0; $('r-b').value = ruimte.b; $('r-d').value = ruimte.d; nummer(); naarForm(); toon(); bewaarLokaal(); }
+  fetch('/api/portaal/kast/materialen', {credentials: 'same-origin'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (!j || !j.platen) return; var namen = {}; j.platen.forEach(function(p){ var nm = String(p.naam || '').trim(); if (nm) namen[nm] = 1; }); $('platen').innerHTML = Object.keys(namen).slice(0, 800).map(function(x){ return '<option value="' + esc(x) + '">'; }).join(''); }).catch(function(){});
+  if (MODULE){
+    document.body.className += ' inmodule'; $('k-module').hidden = false; $('k-moduleweg').hidden = false;
+    $('uitleg').textContent = 'Stel uw kasten samen: eerst de buitenmaten, dan de opties. De prijs onderaan volgt uw keuzes. Klik op "Naar de bestelling" als de kasten goed zijn.';
+    $('k-module').onclick = function(){ var p = K.project(kasten); if (p.fouten.length) return; window.parent.postMessage({asbKast: 'kies', kasten: kasten, ruimte: ruimte}, location.origin); };
+    $('k-moduleweg').onclick = function(){ window.parent.postMessage({asbKast: 'sluit'}, location.origin); };
+    window.addEventListener('message', function(e){ if (e.origin !== location.origin || e.source !== window.parent || !e.data || e.data.asbKast !== 'config') return; begin(e.data.kasten, e.data.ruimte); if (e.data.open != null && kasten[e.data.open]){ nu = e.data.open; naarForm(); toon(); } if (e.data.knop) $('k-module').textContent = e.data.knop; });
+    begin(null); window.parent.postMessage({asbKast: 'klaar'}, location.origin);
+  } else {
+    $('k-voorbeeld').hidden = false;
+    $('k-voorbeeld').onclick = function(){
+      if (kasten.length > 1 && !confirm('De kasten die hier staan vervangen door de 12 voorbeeldkasten?')) return;
+      var basis = {b: 600, h: 800, d: 570, corpus: 'Mel wit silk 18mm', frontMat: 'Lam wit skin 18.6mm', rugMat: 'Mel wit silk 8mm'};
+      var vb = [{naam: 'fixchip + schroeven, 2 leggers', leggers: 2}, {naam: 'enkele deur, bladlat', front: 'deur1', scharnier: 'L', boven: 'bladlat'}, {naam: 'dubbele deur', front: 'deur2'}, {naam: 'Movento', front: 'movento', laden: [287, 157, 127, 107, 107], frontMat: 'Mel wit silk 18mm'},
+        {naam: 'Legrabox', front: 'legrabox', laden: [287, 224, 110, 167]}, {naam: 'bladlat verticaal, greeplijst', boven: 'bladlatv', greep: true, greepH: 65, greepD: 35}, {naam: 'sokkel 150', sokkel: 150}, {naam: 'sokkel 80, rug in groef', sokkel: 80, rug: 'groef', rugTerug: 25},
+        {naam: 'geen rug', rug: 'geen'}, {naam: 'fixchip, greeplijst, vaste travers', verbinder: 'fixchip', greep: true, greepH: 80, greepD: 30, vast: [268]}, {naam: 'geen verbinders', verbinder: 'geen'}, {naam: 'Cabineo', verbinder: 'cabineo'}];
+      ruimte = {b: 5000, d: 3000};
+      begin(vb.map(function(v, i){ return Object.assign({}, basis, v, {plaats: {x: (i % 6) * 800, y: i < 6 ? 0 : 1600, hoek: i < 6 ? 0 : 2}}); }), ruimte); bewaarLokaal();
+    };
+    var b = null; try { b = JSON.parse(localStorage.getItem(BEWAAR) || 'null'); } catch (e) { b = null; }
+    begin(b && b.kasten, b && b.ruimte);
+  }
+})();
+</script>
+</body>
+</html>

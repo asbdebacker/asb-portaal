@@ -152,6 +152,17 @@ button.knop{cursor:pointer;font-family:'Barlow Semi Condensed',sans-serif}
 .ptaanmelden{max-width:420px;margin:22px 0 26px}
 .ptaanmelden button{margin-top:4px;min-height:50px}
 .ptfout{color:#B3261E;font-weight:600;margin:14px 0 0}
+/* klantenportaal: het venster van een module (kasten configurator, tafel) en de bestelling */
+.ptmodule{position:fixed;inset:0;z-index:50;background:var(--vlak);display:flex;flex-direction:column}
+.ptmodule[hidden]{display:none}
+.ptmodkop{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--lijn)}
+.ptmodkop b{font:600 20px 'Barlow Semi Condensed',sans-serif}
+.ptmodule iframe{flex:1;width:100%;border:0;min-height:0;background:#fff}
+.ptmodvoet{display:flex;justify-content:space-between;align-items:center;gap:10px 24px;flex-wrap:wrap;padding:10px 16px;border-top:2px solid var(--groen);background:var(--blad)}
+.ptmodvoet[hidden]{display:none}
+.ptmodkeuze{display:flex;gap:6px 18px;flex-wrap:wrap}
+.ptmodprijs{margin:0;font:600 20px 'Barlow Semi Condensed',sans-serif}
+.ptbestwat ul{margin:0 0 8px 20px;padding:0}
 .ptaf{font-size:24px;margin:8px 0 12px}
 .ptaflijst{list-style:none;margin:0 0 26px;padding:0;background:var(--vlak);border:1px solid var(--lijn);border-radius:12px}
 .ptaflijst li{padding:14px 24px;border-top:1px solid var(--lijn)}.ptaflijst li:first-child{border-top:0}

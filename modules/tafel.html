@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Configurator AB – ASB Werkplatform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="basis.css">
+<style>
+  .twee{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:18px;align-items:start}
+  @media (max-width:900px){.twee{grid-template-columns:1fr}}
+  .vak{background:var(--vlak);border:1px solid var(--lijn);border-radius:6px;padding:16px 18px;margin-bottom:14px}
+  .veld{margin-bottom:12px}
+  .veld label{display:block;font-weight:600;margin-bottom:3px}
+  .veld select,.veld input[type=number],.veld input[type=text]{width:100%}
+  .veld label.vink{display:flex;gap:8px;align-items:center}
+  .veld label.vink input{width:auto;margin:0}
+  .veld .klein,.klein{font-size:14px;color:var(--zacht)}
+  input[type=text]{background:var(--vlak);border:2px solid var(--lijn);border-radius:4px;padding:8px 10px}
+  .naast{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .prijs{font:700 44px/1.1 'Barlow Semi Condensed',sans-serif}
+  .prijs.aanvraag{color:var(--amber);font-size:32px}
+  table.t{border-collapse:collapse;width:100%;font-size:15px}
+  table.t th{text-align:left;font-weight:600;color:var(--zacht);border-bottom:2px solid var(--lijn);padding:5px 8px}
+  table.t td{border-bottom:1px solid var(--lijn);padding:5px 8px;vertical-align:top}
+  table.t td.r,table.t th.r{text-align:right;white-space:nowrap}
+  table.t tr.som td{font-weight:700;border-top:2px solid var(--inkt);border-bottom:0}
+  table.t input,table.t select{padding:4px 6px;border-width:1px;width:100%;min-width:60px}
+  table.t input.smal{width:84px;min-width:0}
+  table.t input[type=checkbox]{width:auto;min-width:0}
+  .beeld{display:grid;grid-template-columns:5fr 2fr;gap:14px;align-items:center}
+  @media (max-width:1100px){.beeld{grid-template-columns:1fr}}
+  #u-3d{width:100%;height:460px;display:block;border-radius:6px;cursor:grab;touch-action:none}
+  #u-3d:active{cursor:grabbing}
+  svg.tek{width:100%;height:auto;max-height:300px;display:block}
+  svg.tek .blad{fill:var(--grijs-licht);stroke:var(--inkt);stroke-width:2;vector-effect:non-scaling-stroke}
+  svg.tek .poot{fill:none;stroke:var(--blauw);stroke-width:2;vector-effect:non-scaling-stroke}
+  svg.tek .maat{stroke:var(--zacht);stroke-width:1;vector-effect:non-scaling-stroke}
+  svg.tek text{fill:var(--inkt);font-family:'Barlow',sans-serif}
+  .poot-kaart{border:1px solid var(--lijn);border-radius:6px;padding:12px 14px;margin-bottom:12px}
+  .poot-kaart h3{margin-bottom:8px}
+  .rijtje{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:8px}
+  .rijtje .veld{margin:0;min-width:110px;flex:0 1 150px}
+  .rijtje .veld.breed{flex:1 1 240px}
+  .ontbreekt{color:var(--rood);font-weight:600}
+  .laagrij{display:flex;gap:6px;margin-bottom:6px}
+  .laagrij input{flex:1}
+  dialog{border:2px solid var(--inkt);border-radius:8px;padding:20px 22px;max-width:520px;width:92%;background:var(--vlak);color:var(--inkt)}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  /* 7.51: de configurator in een venster van de calculatie (tafel.html?module=1) */
+  .inmodule .kop{display:none}
+  .inmodule #k-project{display:none}
+  .inmodule main{padding-top:14px}
+  /* klantenportaal: alleen samenstellen, het beeld en de prijs. Geen opbouw van de prijs, geen platen, geen stuklijst, geen catalogus. */
+  .vak:has(#u-opbouw), .vak:has(#u-platen), .vak:has(#u-stuk), #u-opbouw, #u-platen, #u-stuk, #tab-catalogus, #tab-gemaakt, #k-project, #u-onder, #dlg{display:none !important}
+</style>
+</head>
+<body>
+
+<header class="kop">
+  <div class="boven">
+    <div>
+      <h1>Configurator AB</h1>
+      <div class="merk">Tafels Atelier BB</div>
+    </div>
+    <nav class="hoofdnav" aria-label="Onderdelen"></nav>
+    <div class="rechts"><span id="stand">Laden…</span></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="samen" aria-selected="true">Tafel samenstellen</button>
+    <button class="tab" role="tab" data-tab="catalogus" aria-selected="false">Catalogus</button>
+    <button class="tab" role="tab" data-tab="gemaakt" aria-selected="false">Gemaakte projecten</button>
+  </div>
+</header>
+
+<main>
+  <div id="fout" class="melding fout" hidden></div>
+
+  <section id="tab-samen">
+    <div class="twee">
+      <div>
+        <div class="vak">
+          <h2>Blad</h2>
+          <div class="veld"><label for="f-blad">Vorm</label><select id="f-blad"></select></div>
+          <div class="veld"><label for="f-mat">Materiaal</label><select id="f-mat"></select><div class="klein" id="f-max"></div></div>
+          <div id="f-eigen" hidden>
+            <div class="veld"><label>Lagen van het blad, van boven naar onder</label><div id="f-lagen"></div>
+              <button class="knop klein" id="f-laagbij" type="button">Laag toevoegen</button>
+              <div class="klein" style="margin-top:4px">Kies een plaat uit Materialen. De dikte komt uit de naam.</div></div>
+            <div class="veld"><label class="vink"><input type="checkbox" id="f-overlap"> Overlappend verlijmen</label><div class="klein">De naden van de lagen verspringen. Het blad mag dan groter zijn dan één plaat.</div></div>
+            <datalist id="plaatlijst"></datalist>
+          </div>
+          <div class="naast" id="f-maten"></div>
+          <div class="veld"><label class="vink"><input type="checkbox" id="f-tgroef"> T-groeven</label><div class="klein">Wordt bewaard bij de tafel. Telt niet mee in de prijs.</div></div>
+        </div>
+        <div class="vak">
+          <h2>Poten</h2>
+          <div id="f-poten"></div>
+        </div>
+      </div>
+      <div>
+        <div class="vak">
+          <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;justify-content:space-between">
+            <div>
+              <div class="klein">Verkoopprijs excl. btw</div>
+              <div class="prijs" id="u-prijs">–</div>
+              <div class="klein" id="u-onder"></div>
+            </div>
+            <button class="knop hoofd" id="k-project" disabled>Maak project</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="knop hoofd" id="k-module" hidden disabled>Zet in de calculatie</button><button class="knop" id="k-moduleweg" hidden>Annuleren</button></div>
+          </div>
+          <div id="u-meld" style="margin-top:12px"></div>
+        </div>
+        <div class="vak">
+          <h2>Beeld</h2>
+          <div class="beeld">
+            <div><canvas id="u-3d"></canvas><div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px"><button class="knop klein" type="button" data-kijk="schuin">Schuin</button><button class="knop klein" type="button" data-kijk="voor">Voor</button><button class="knop klein" type="button" data-kijk="kop">Kop</button><button class="knop klein" type="button" data-kijk="boven">Boven</button><button class="knop klein" type="button" data-kijk="onder">Van onder</button></div><div class="klein">Slepen om te draaien, wieltje om in te zoomen. Vorm, maten, lagen en materiaalkleur kloppen. De menhirpoot heeft zijn echte profiel; de andere poten zijn vereenvoudigd. De montageplaat zie je met "Van onder".</div></div>
+            <div><div id="u-tek"></div></div>
+          </div>
+          <div class="klein" id="u-tekonder" style="margin-top:8px"></div>
+        </div>
+        <div class="vak">
+          <h2>Opbouw van de prijs</h2>
+          <div class="klein" style="margin:-8px 0 8px">Alleen voor het bureau. De klant ziet in het portaal alleen de verkoopprijs.</div>
+          <div id="u-opbouw"></div>
+        </div>
+        <div class="vak">
+          <h2>Platen</h2>
+          <div id="u-platen"></div>
+        </div>
+        <div class="vak">
+          <h2>Stuklijst</h2>
+          <div id="u-stuk"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-catalogus" hidden>
+    <p class="uitleg">Alles waarmee de configurator rekent. Wat je hier wijzigt, geldt meteen voor het bureau en later voor het klantenportaal. Bij elke bewaring gaat de vorige versie naar de map backup.</p>
+    <div id="c-meld"></div>
+    <div class="vak"><h2>Prijsregel</h2>
+      <p class="klein" style="margin-top:-6px">Verkoop excl. btw = eindfactor × (uren × uurtarief × factor uren + beslag × factor beslag + platen × factor platen). Transport telt bij de platen.</p>
+      <div class="rijtje" id="c-inst"></div>
+      <div class="veld"><label for="c-stock">Stockplaten voor de poten</label><input type="text" id="c-stock"><div class="klein">Namen zoals in Materialen, gescheiden door een puntkomma. Van deze platen telt de volle plaat min de reststukken vanaf 400 × 800 mm die terug naar de stock gaan. Alle andere pootmaterialen tellen als volle plaat.</div></div>
+      <div class="veld"><label class="vink"><input type="checkbox" id="c-half"> Halve plaat voor het werkblad als het blad op een helft past</label></div>
+    </div>
+    <div class="vak"><h2>Bladen</h2><p class="klein" style="margin-top:-6px">Elke maat mag. De grens is de grootste plaat van het gekozen materiaal.</p><div class="tabelwrap"><table class="t" id="c-blad"></table></div></div>
+    <div class="vak"><h2>Bladmaterialen</h2>
+      <p class="klein" style="margin-top:-6px">Lagen: de namen van de platen zoals in Materialen, van boven naar onder, gescheiden door een puntkomma. Eén naam = één plaat.</p>
+      <div class="tabelwrap"><table class="t" id="c-mat"></table></div><button class="knop klein" id="c-matbij" style="margin-top:6px">Materiaal toevoegen</button></div>
+    <div class="vak"><h2>Poten</h2>
+      <div class="veld"><label for="c-bodem">Keuzes voor de bodemplaat</label><input type="text" id="c-bodem"></div>
+      <div class="veld"><label for="c-montage">Keuzes voor de montageplaat</label><input type="text" id="c-montage"><div class="klein">Namen zoals in Materialen, gescheiden door een puntkomma. Bij het samenstellen kies je per poot uit deze platen; de maten van het stuk blijven die van de poot.</div></div>
+      <div id="c-poten"></div></div>
+    <div class="vak"><h2>Platen in de app</h2><p class="klein" style="margin-top:-6px">De prijzen komen uit Beheer &gt; Materialen en volle platen. Staat een plaat daar niet of zonder prijs, dan geeft de configurator “prijs op aanvraag”.</p><div class="tabelwrap"><table class="t" id="c-platen"></table></div></div>
+    <button class="knop hoofd" id="c-bewaar">Catalogus bewaren</button>
+  </section>
+
+  <section id="tab-gemaakt" hidden>
+    <p class="uitleg">De tafels waarvan in de configurator een project gemaakt is. Alle parameters zijn bewaard, ook voor de latere CNC-programma’s.</p>
+    <div class="vak"><div class="tabelwrap"><table class="t" id="g-lijst"></table></div></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <h2>Maak project</h2>
+  <p id="d-wat" style="margin-top:-4px"></p>
+  <div class="veld"><label for="d-ref">Referentie van het project</label><input type="text" id="d-ref" maxlength="80" placeholder="bv. Monica Column dining"></div>
+  <div class="veld"><label for="d-soort">Soort</label><select id="d-soort"><option value="bestelling">Bestelling (status CAD)</option><option value="prijsaanvraag">Prijsaanvraag</option></select></div>
+  <p class="klein">De app maakt de projectmap bij Atelier BB met het volgende vrije nummer, en zet er de stuklijst, de beslaglijst en de parameters van de tafel in. Er gaat niets naar een machine.</p>
+  <div id="d-fout" class="melding fout" hidden></div>
+  <div style="display:flex;gap:10px;justify-content:flex-end"><button class="knop" id="d-nee">Annuleren</button><button class="knop hoofd" id="d-ja">Project maken</button></div>
+</dialog>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+  var eur = function(v){ return v == null ? '–' : '€ ' + Number(v).toLocaleString('nl-BE', {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
+  var get = function(v, d){ return Number(v).toLocaleString('nl-BE', {minimumFractionDigits: 0, maximumFractionDigits: d == null ? 2 : d, useGrouping: false}); };
+  var num = function(v){ var x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(x) ? x : 0; };
+  var dikteUit = function(naam){ var m = String(naam || '').match(/(\d+(?:[.,]\d+)?)\s*mm\s*$/i); return m ? num(m[1]) : 0; };
+  var cat = null, platen = [], maxBlad = {}, maxEigen = [], gemaakt = [], laatste = null, teller = 0, wacht = null;
+  var MAATNAAM = { l: 'Lengte', b: 'Breedte', d: 'Diameter' }, START = { column: {l: 2400, b: 1100}, rond: {d: 1200}, ellips: {l: 2000, b: 1000}, rechthoek: {l: 2400, b: 1100} };
+
+  function vraag(pad, body){
+    return fetch(pad, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : undefined).then(function(r){
+      if (r.status === 401){ location.href = 'login.html'; throw new Error('Meld je eerst aan.'); }
+      return r.json().then(function(j){ if (!r.ok) throw new Error(j.fout || ('Fout ' + r.status)); return j; });
+    });
+  }
+  function toonFout(t){ $('fout').hidden = !t; $('fout').textContent = t || ''; }
+  function maxTekst(m){ return m === null ? 'geen grens (overlappend verlijmd)' : (m && m.length ? m.map(function(x){ return x.l + ' × ' + x.b; }).join(' of ') + ' mm' : 'geen plaat met prijs'); }
+
+  // ---------- tabs ----------
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(t){
+    t.onclick = function(){
+      Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(x){ x.setAttribute('aria-selected', x === t ? 'true' : 'false'); $('tab-' + x.getAttribute('data-tab')).hidden = x !== t; });
+      if (t.getAttribute('data-tab') === 'samen' && laatste) teken3d();
+    };
+  });
+
+  // ---------- samenstellen ----------
+  function bladNu(){ return cat.bladtypes.filter(function(b){ return b.id === $('f-blad').value; })[0]; }
+  function vulKeuzes(){
+    var oudB = $('f-blad').value, oudM = $('f-mat').value;
+    $('f-blad').innerHTML = cat.bladtypes.map(function(b){ return '<option value="' + esc(b.id) + '">' + esc(b.naam) + '</option>'; }).join('');
+    $('f-mat').innerHTML = cat.bladmaterialen.map(function(m){ return '<option value="' + esc(m.id) + '">' + esc(m.naam) + ' · ' + get(m.dikte) + ' mm · max ' + esc(maxTekst(maxBlad[m.id])) + '</option>'; }).join('');
+    if (oudB && $('f-blad').querySelector('option[value="' + oudB + '"]')) $('f-blad').value = oudB;
+    if (oudM && $('f-mat').querySelector('option[value="' + oudM + '"]')) $('f-mat').value = oudM;
+    toonMat();
+  }
+  function toonMat(){
+    var eigen = $('f-mat').value === 'eigen'; $('f-eigen').hidden = !eigen;
+    if (eigen && !$('f-lagen').children.length){ laagRij('Mtx ocoume wbp 12mm'); laagRij('Mtx ocoume wbp 15mm'); laagRij('Mtx ocoume wbp 12mm'); $('f-overlap').checked = true; }
+    $('f-max').textContent = 'Grootste blad in dit materiaal: ' + maxTekst(eigen ? ($('f-overlap').checked ? null : maxEigen) : maxBlad[$('f-mat').value]);
+  }
+  function laagRij(naam){
+    var d = document.createElement('div'); d.className = 'laagrij';
+    d.innerHTML = '<input type="text" list="plaatlijst" placeholder="naam van de plaat" value="' + esc(naam || '') + '"><button class="knop klein" type="button">Weg</button>';
+    d.querySelector('input').oninput = straks; d.querySelector('button').onclick = function(){ d.remove(); reken(); };
+    $('f-lagen').appendChild(d);
+  }
+  $('f-laagbij').onclick = function(){ if ($('f-lagen').children.length < 5) laagRij(''); };
+  $('f-overlap').onchange = function(){ toonMat(); reken(); };
+
+  function pootKeuze(rol, i){ var o = ((cat.instellingen.pootOpties || {})[rol] || []);
+    return '<select id="f-' + rol + i + '"><option value="">zoals in de catalogus</option>' + o.map(function(x){ return '<option value="' + esc(x.plaat) + '">' + esc(x.plaat) + '</option>'; }).join('') + '</select>'; }
+  function bouwBlad(oud){
+    var b = bladNu(), st = START[b.id] || {}; oud = oud || {};
+    $('f-maten').innerHTML = b.maten.map(function(m){
+      return '<div class="veld"><label for="f-' + m + '">' + MAATNAAM[m] + ' (mm)</label><input type="number" id="f-' + m + '" min="300" step="1" value="' + (oud[m] || st[m] || 1000) + '"></div>'; }).join('');
+    var op = oud.poot || (oud.poten && oud.poten[0]) || null; if (typeof op === 'string') op = {type: op};
+    var max = cat.instellingen.maxPoten || 4, std = Math.max(1, b.poten || 1), aantal = oud.blad === b.id && oud.aantalPoten ? oud.aantalPoten : std, k, h;
+    h = '<div class="veld"><label for="f-poot">Poot</label><select id="f-poot"><option value="">Geen poot (los blad)</option>' + cat.poottypes.filter(function(p){ return !p.alleenMet; }).map(function(p){ return '<option value="' + esc(p.id) + '">' + esc(p.naam) + '</option>'; }).join('') + '</select></div><div id="v-poot">'
+      + '<div class="naast"><div class="veld"><label for="f-aantal">Aantal poten</label><select id="f-aantal">';
+    for (k = 1; k <= max; k++) h += '<option value="' + k + '">' + k + '</option>';
+    h += '</select></div><div class="veld"><label for="f-plaats">Plaats van de poten</label><select id="f-plaats"><option value="">Voorstel van de app</option><option value="eigen">Zelf kiezen</option></select></div></div>'
+      + '<div id="f-plaatsen"></div>'
+      + '<div class="naast"><div class="veld"><label for="f-bodem">Bodemplaat</label>' + pootKeuze('bodem', '') + '<div class="klein" id="s-bodem"></div></div><div class="veld"><label for="f-montage">Montageplaat</label>' + pootKeuze('montage', '') + '<div class="klein" id="s-montage"></div></div></div>'
+      + '<div class="klein">Alle poten van een tafel zijn dezelfde.</div></div>';
+    $('f-poten').innerHTML = h;
+    if (oud.blad && !op) $('f-poot').value = ''; else if (op && $('f-poot').querySelector('option[value="' + op.type + '"]')) $('f-poot').value = op.type; else $('f-poot').selectedIndex = Math.min(1, $('f-poot').options.length - 1);
+    $('f-aantal').value = Math.min(max, aantal);
+    ['bodem', 'montage'].forEach(function(rol){ var s = $('f-' + rol); if (op && op[rol] && s.querySelector('option[value="' + op[rol] + '"]')) s.value = op[rol]; s.onchange = reken; });
+    Array.prototype.forEach.call(document.querySelectorAll('#f-maten input'), function(e){ e.oninput = straks; });
+    $('f-poot').onchange = function(){ standaardPoot(); plaatsRijen(); reken(); };
+    $('f-aantal').onchange = function(){ plaatsRijen(); reken(); };
+    $('f-plaats').onchange = function(){ plaatsRijen(); reken(); };
+    standaardPoot(); plaatsRijen();
+  }
+  // onder elke keuze: welke plaat de catalogus voor deze poot heeft
+  function standaardPoot(){
+    var t = cat.poottypes.filter(function(p){ return p.id === $('f-poot').value; })[0]; $('v-poot').hidden = !t;
+    ['bodem', 'montage'].forEach(function(rol){ var s = t && t.stuklijst.filter(function(x){ return x.rol === rol; })[0]; $('s-' + rol).textContent = s ? 'catalogus: ' + s.plaat : (t ? 'deze poot heeft er geen' : ''); $('f-' + rol).disabled = !s; });
+  }
+  // zelf de plaats kiezen: per poot het midden, vanaf links en vanaf voor. De velden starten met het voorstel van de server.
+  var vulVoorstel = false;
+  function plaatsRijen(){
+    var doos = $('f-plaatsen'), a = +$('f-aantal').value, h, i;
+    if (!$('f-poot').value || $('f-plaats').value !== 'eigen'){ doos.innerHTML = ''; vulVoorstel = false; return; }
+    h = '<div class="klein" style="margin-bottom:6px">Het midden van elke poot, gemeten vanaf de linkerkant en vanaf de voorkant van het blad.</div>';
+    for (i = 0; i < a; i++) h += '<div class="naast"><div class="veld"><label for="f-px' + i + '">Poot ' + (i + 1) + ': van links (mm)</label><input type="number" id="f-px' + i + '" step="1"></div><div class="veld"><label for="f-py' + i + '">van voor (mm)</label><input type="number" id="f-py' + i + '" step="1"></div></div>';
+    doos.innerHTML = h; vulVoorstel = true;
+    Array.prototype.forEach.call(doos.querySelectorAll('input'), function(e){ e.oninput = straks; });
+  }
+  function vulPlaatsen(r){
+    if (!vulVoorstel || !r.parameters) return;
+    r.parameters.poten.forEach(function(x, i){ if ($('f-px' + i) && x.plaats){ $('f-px' + i).value = Math.round(x.plaats.x); $('f-py' + i).value = Math.round(x.plaats.y); } });
+    vulVoorstel = false;
+  }
+  function configNu(){
+    var b = bladNu(), c = { blad: b.id, materiaal: $('f-mat').value, tgroeven: $('f-tgroef').checked, poot: null, aantalPoten: 0 };
+    if (c.materiaal === 'eigen'){ c.overlappend = $('f-overlap').checked; c.lagen = Array.prototype.map.call($('f-lagen').querySelectorAll('input'), function(e){ return {plaat: e.value.trim()}; }).filter(function(l){ return l.plaat; }); }
+    b.maten.forEach(function(m){ c[m] = num($('f-' + m).value); });
+    if ($('f-poot').value){
+      c.poot = {type: $('f-poot').value}; c.aantalPoten = +$('f-aantal').value;
+      ['bodem', 'montage'].forEach(function(rol){ var s = $('f-' + rol); if (s.value && !s.disabled) c.poot[rol] = s.value; });
+      if ($('f-plaats').value === 'eigen' && !vulVoorstel){ c.plaatsen = []; for (var i = 0; i < c.aantalPoten; i++) c.plaatsen.push({x: $('f-px' + i) ? $('f-px' + i).value : '', y: $('f-py' + i) ? $('f-py' + i).value : ''}); }
+    }
+    return c;
+  }
+  function straks(){ clearTimeout(wacht); wacht = setTimeout(reken, 350); }
+  function reken(){
+    clearTimeout(wacht); var mijn = ++teller, c = configNu();
+    $('stand').textContent = 'Rekenen…';
+    vraag('/api/portaal/tafel/bereken', {config: c}).then(function(r){ if (mijn !== teller) return; laatste = {config: c, r: r}; if (r.maxEigen !== undefined) maxEigen = r.maxEigen || []; toonMat(); vulPlaatsen(r); toon(r, c); $('stand').textContent = ''; toonFout(''); })
+      .catch(function(e){ if (mijn !== teller) return; $('stand').textContent = ''; toonFout(e.message); });
+  }
+  function toon(r, c){
+    var fouten = r.fouten || [];
+    $('k-project').disabled = fouten.length > 0; $('k-module').disabled = fouten.length > 0;
+    if (fouten.length){
+      $('u-prijs').className = 'prijs aanvraag'; $('u-prijs').textContent = '–'; $('u-onder').textContent = '';
+      $('u-meld').innerHTML = '<div class="melding fout"><ul>' + fouten.map(function(f){ return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>';
+      ['u-tek', 'u-tekonder', 'u-opbouw', 'u-platen', 'u-stuk'].forEach(function(id){ $(id).innerHTML = ''; }); teken3d();
+      return;
+    }
+    $('u-prijs').className = 'prijs' + (r.opAanvraag ? ' aanvraag' : '');
+    $('u-prijs').textContent = r.opAanvraag ? 'Prijs op aanvraag' : eur(r.verkoop);
+    $('u-onder').textContent = r.opAanvraag && r.verkoopRichting != null ? 'Met wat wel gekend is: ' + eur(r.verkoopRichting) + ' (alleen voor het bureau)' : '';
+    $('u-meld').innerHTML = (r.aanvraag || []).length ? '<div class="melding"><b>Waarom prijs op aanvraag</b><ul>' + r.aanvraag.map(function(f){ return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>' : '';
+    var i = cat.instellingen, ku = r.uren * i.uurtarief * i.factorUren, kb = r.beslag * i.factorBeslag, kp = r.plaatkost * i.factorPlaat, tr = r.transport || 0;
+    $('u-opbouw').innerHTML = '<table class="t"><tr><th></th><th class="r">Kost</th><th class="r">Factor</th><th class="r">Bedrag</th></tr>'
+      + '<tr><td>Uren: ' + get(r.uren) + ' u × ' + eur(i.uurtarief) + '</td><td class="r">' + eur(r.uren * i.uurtarief) + '</td><td class="r">' + get(i.factorUren) + '</td><td class="r">' + eur(ku) + '</td></tr>'
+      + '<tr><td>Beslag (forfait)</td><td class="r">' + eur(r.beslag) + '</td><td class="r">' + get(i.factorBeslag) + '</td><td class="r">' + eur(kb) + '</td></tr>'
+      + '<tr><td>Platen</td><td class="r">' + eur(r.plaatkost - tr) + '</td><td class="r">' + get(i.factorPlaat) + '</td><td class="r">' + eur((r.plaatkost - tr) * i.factorPlaat) + '</td></tr>'
+      + (tr ? '<tr><td>Transport van het blad</td><td class="r">' + eur(tr) + '</td><td class="r">' + get(i.factorPlaat) + '</td><td class="r">' + eur(tr * i.factorPlaat) + '</td></tr>' : '')
+      + '<tr><td>Samen</td><td class="r">' + eur(r.kost) + '</td><td></td><td class="r">' + eur(ku + kb + kp) + '</td></tr>'
+      + '<tr class="som"><td>Verkoop excl. btw (× ' + get(i.eindfactor) + ')</td><td></td><td></td><td class="r">' + (r.opAanvraag ? eur(r.verkoopRichting) + ' *' : eur(r.verkoop)) + '</td></tr></table>'
+      + (r.opAanvraag ? '<div class="klein">* onvolledig: zie hierboven waarom dit prijs op aanvraag is</div>' : '');
+    $('u-platen').innerHTML = '<table class="t"><tr><th>Plaat</th><th>Formaat</th><th class="r">Prijs per m²</th><th class="r">Aantal</th><th class="r">Aangerekend</th></tr>'
+      + r.materialen.map(function(m){
+          if (m.fout) return '<tr><td>' + esc(m.naam) + '</td><td colspan="4" class="ontbreekt">' + esc(m.fout) + '</td></tr>';
+          var vol = m.platen * m.l * m.b / 1e6 * m.prijsM2, stock = m.platen >= 1 && m.kost < vol - 0.005;
+          return '<tr><td>' + esc(m.naam) + '</td><td>' + m.l + ' × ' + m.b + '</td><td class="r">' + eur(m.prijsM2) + '<div class="klein">' + esc(m.datum || '') + '</div></td><td class="r">' + (m.platen === 0.5 ? 'halve plaat' : get(m.platen)) + '</td><td class="r">' + eur(m.kost) + (stock ? '<div class="klein">stockplaat: ' + get(m.kost / m.prijsM2, 2) + ' m²</div>' : '') + '</td></tr>';
+        }).join('') + '<tr class="som"><td colspan="4">Samen</td><td class="r">' + eur(r.plaatkost - tr) + '</td></tr></table>';
+    $('u-stuk').innerHTML = '<table class="t"><tr><th>Stuk</th><th>Hoort bij</th><th>Plaat</th><th class="r">Aantal</th><th class="r">Lengte</th><th class="r">Breedte</th><th class="r">Zaagmaat</th></tr>'
+      + r.stuklijst.map(function(s){ return '<tr><td>' + esc(s.naam) + '</td><td>' + esc(s.blad ? 'Blad' : s.poot) + '</td><td>' + esc(s.plaat) + '</td><td class="r">' + s.aantal + '</td><td class="r">' + get(s.l) + '</td><td class="r">' + get(s.b) + '</td><td class="r">' + get(s.lmin) + ' × ' + get(s.bmin) + '</td></tr>'; }).join('') + '</table>';
+    teken(r); teken3d();
+  }
+
+  // ---------- de vorm van het blad en van de poten, gedeeld door het bovenaanzicht en het 3D-beeld ----------
+  function omtrek(vorm, L, B){
+    var p = [], i, n = 28, a;
+    if (vorm === 'rond' || vorm === 'ellips'){ for (i = 0; i < 72; i++){ a = i / 72 * 2 * Math.PI; p.push([L / 2 * Math.cos(a), B / 2 * Math.sin(a)]); } return p; }
+    var r = vorm === 'column' ? B / 2 : Math.min(60, B / 2), k = vorm === 'column' ? n : 6;
+    [[L / 2 - r, B / 2 - r, 0], [-L / 2 + r, B / 2 - r, 90], [-L / 2 + r, -B / 2 + r, 180], [L / 2 - r, -B / 2 + r, 270]].forEach(function(h){
+      for (i = 0; i <= k; i++){ a = (h[2] + i / k * 90) * Math.PI / 180; p.push([h[0] + r * Math.cos(a), h[1] + r * Math.sin(a)]); } });
+    return p;
+  }
+  function pootVorm(t){
+    var bodem = t.stuklijst.filter(function(s){ return s.rol === 'bodem'; })[0] || t.stuklijst[0], seg = t.stuklijst.filter(function(s){ return !s.rol; })[0] || t.stuklijst[0];
+    var rond = /^rond/i.test(t.naam), zijden = rond ? 40 : Math.max(5, Math.min(24, seg.aantal)), p = [], i, a;
+    if (Math.abs(bodem.l - bodem.b) > 20) return { p: omtrek('column', bodem.l, bodem.b), l: bodem.l, h: t.hoogte || seg.l };
+    for (i = 0; i < zijden; i++){ a = (i + .5) / zijden * 2 * Math.PI; p.push([bodem.l / 2 * Math.cos(a), bodem.l / 2 * Math.sin(a)]); }
+    // een poot met een profiel (menhir): rond, de straal aan de vloer volgt uit de breedte van een segment
+    return { p: p, l: bodem.l, h: t.hoogte || seg.l, profiel: t.profiel || null, straal: seg.b / (2 * Math.sin(Math.PI / Math.max(3, seg.aantal))), segmenten: seg.aantal };
+  }
+
+  // ---------- bovenaanzicht ----------
+  function teken(r){
+    var p = r.parameters, L = p.l, B = p.b, rand = 170, fs = Math.max(70, L / 24);
+    var boven = '<polygon class="blad" points="' + omtrek(p.blad, L, B).map(function(q){ return (q[0] + L / 2).toFixed(1) + ',' + (q[1] + B / 2).toFixed(1); }).join(' ') + '"/>';
+    p.poten.forEach(function(x){ if (!x.plaats || !x.kamer) return;
+      boven += '<rect class="poot" stroke-dasharray="14 10" x="' + (x.plaats.x - x.kamer[0] / 2) + '" y="' + (x.plaats.y - x.kamer[1] / 2) + '" width="' + x.kamer[0] + '" height="' + x.kamer[1] + '"/>'
+        + '<line class="maat" x1="' + (x.plaats.x - 40) + '" y1="' + x.plaats.y + '" x2="' + (x.plaats.x + 40) + '" y2="' + x.plaats.y + '"/><line class="maat" x1="' + x.plaats.x + '" y1="' + (x.plaats.y - 40) + '" x2="' + x.plaats.x + '" y2="' + (x.plaats.y + 40) + '"/>'; });
+    boven += '<text x="' + L / 2 + '" y="' + (-rand / 3) + '" text-anchor="middle" font-size="' + fs + '">' + (p.blad === 'rond' ? 'Ø ' + get(L) : get(L) + ' × ' + get(B)) + ' mm</text>';
+    $('u-tek').innerHTML = '<svg class="tek" viewBox="' + (-rand) + ' ' + (-rand) + ' ' + (L + 2 * rand) + ' ' + (B + 2 * rand) + '" role="img" aria-label="Bovenaanzicht van het blad">' + boven + '</svg>';
+    var onder = ['Blad ' + get(p.dikte) + ' mm' + (p.lagen.length > 1 ? ' in ' + p.lagen.length + ' lagen' + (p.overlappend ? ', overlappend verlijmd' : '') : '') + '.'];
+    var kamers = p.poten.filter(function(x){ return x.kamer; }).map(function(x){ return x.kamer[0] + ' × ' + x.kamer[1]; }).filter(function(v, i, a){ return a.indexOf(v) === i; });
+    if (kamers.length) onder.push('Stippellijn: de kamer in het blad voor de poot (' + kamers.join(' en ') + ' mm).');
+    if (p.poten.length > 1) onder.push(p.pootPlaats === 'eigen' ? 'Plaats van de poten: zelf gekozen.' : 'Plaats van de poten: voorstel van de app, eerste poot op ' + get(p.poten[0].plaats.x, 0) + ' mm van de kop. Kies "Zelf kiezen" om de plaats vast te leggen.');
+    if (p.poten.length && !p.tafelhoogte) onder.push('De hoogte van deze poot ligt nog niet vast in de catalogus: het beeld gebruikt de lengte van het pootsegment.');
+    if (p.tafelhoogte) onder.push('Tafelhoogte ' + get(p.tafelhoogte) + ' mm.');
+    $('u-tekonder').textContent = onder.join(' ');
+  }
+
+  // ---------- 3D-beeld: perspectief op een canvas, zonder pakket. Slepen = draaien, wiel = zoomen. ----------
+  var kijk = { draai: -0.65, kantel: 0.38, zoom: 1 };
+  function kleurVan(naam){
+    var s = String(naam || '').toLowerCase();
+    if (/zwart|black|noir|nero/.test(s)) return [46, 46, 48];
+    if (/nordpan|epic|lariks|vuren/.test(s)) return [226, 196, 140];
+    if (/mtx|multiplex|ocoume|okoume|berk/.test(s)) return [205, 160, 118];
+    if (/triple core|one core|blok/.test(s)) return [214, 190, 150];
+    if (/mdf/.test(s)) return [176, 142, 104];
+    if (/wit/.test(s)) return [236, 236, 232];
+    return [200, 190, 172];
+  }
+  // omtrek naar binnen schuiven (voor de afgeronde rand); werkt voor bolle vormen
+  function naarBinnen(p, d){
+    var n = p.length, uit = [], i;
+    for (i = 0; i < n; i++){ var v = p[(i + n - 1) % n], w = p[(i + 1) % n], tx = w[0] - v[0], ty = w[1] - v[1], l = Math.sqrt(tx * tx + ty * ty) || 1; uit.push([p[i][0] + ty / l * d, p[i][1] - tx / l * d]); }
+    return uit;
+  }
+  function teken3d(){
+    var cv = $('u-3d'), bx = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; if (!bx.width) return;
+    cv.width = Math.round(bx.width * dpr); cv.height = Math.round(bx.height * dpr);
+    var g = cv.getContext('2d'), W = bx.width, Hh = bx.height; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var lucht = g.createLinearGradient(0, 0, 0, Hh); lucht.addColorStop(0, '#f3f5f1'); lucht.addColorStop(.55, '#e7ebe5'); lucht.addColorStop(1, '#cfd6cd'); g.fillStyle = lucht; g.fillRect(0, 0, W, Hh);
+    if (!laatste || (laatste.r.fouten || []).length || !laatste.r.parameters) return;
+    var p = laatste.r.parameters, L = p.l, B = p.b, stuk = laatste.r.stuklijst || [];
+    var poten = p.poten.map(function(x){ var t = cat.poottypes.filter(function(q){ return q.id === x.type; })[0], v = pootVorm(t), seg = t.stuklijst.filter(function(s){ return !s.rol; })[0] || t.stuklijst[0];
+      v.x = x.plaats ? x.plaats.x - L / 2 : 0; v.y = x.plaats ? x.plaats.y - B / 2 : 0; v.kleur = kleurVan(seg.plaat); v.bodem = x.bodemplaat; v.bodemD = dikteUit(x.bodemplaat) || 0;
+      var mo = t.stuklijst.filter(function(s){ return s.rol === 'montage'; })[0]; v.mon = mo ? { l: mo.l, b: mo.b, kleur: kleurVan(x.montageplaat || mo.plaat) } : null; return v; });
+    var H = poten.length ? Math.max.apply(null, poten.map(function(v){ return v.h; })) : 0, top = H + p.dikte, mid = top / 2;
+    var cd = Math.cos(kijk.draai), sd = Math.sin(kijk.draai), ck = Math.cos(kijk.kantel), sk = Math.sin(kijk.kantel);
+    var straal = Math.sqrt(L * L + B * B + top * top) / 2 + 80, afstand = straal * 4.2, brand = Math.min(W, Hh * 1.5) * 1.85 * kijk.zoom;
+    // de camera staat op 'afstand' van het midden; een punt krijgt scherm-x, scherm-y en diepte
+    function pr(x, y, z){ var x1 = x * cd - y * sd, y1 = x * sd + y * cd, z1 = z - mid, d = y1 * ck - z1 * sk, s = brand / (afstand + d); return { x: W / 2 + x1 * s, y: Hh / 2 + (-(z1 * ck) - y1 * sk) * s + Hh * 0.03, d: d }; }
+    // kijkrichting in de ruimte (van camera naar tafel) en het licht (van linksboven voor)
+    var kr = [sd * ck, cd * ck, -sk], li = (function(){ var v = [-0.45, -0.55, 0.72], l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); return [v[0] / l, v[1] / l, v[2] / l]; })();
+    function tint(k, n){ var d = Math.max(0, n[0] * li[0] + n[1] * li[1] + n[2] * li[2]), f = 0.5 + 0.62 * d; return 'rgb(' + k.map(function(c){ return Math.round(Math.max(0, Math.min(255, c * f))); }).join(',') + ')'; }
+    function vlak(pts, kleur, lijn){ g.beginPath(); pts.forEach(function(q, i){ if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.closePath(); g.fillStyle = kleur; g.fill(); g.strokeStyle = lijn || kleur; g.lineWidth = lijn ? 0.8 : 1; g.stroke(); }
+    // vloer: schaduw van het blad en van de poten
+    var om = omtrek(p.blad, L, B);
+    g.save(); g.filter = 'blur(' + Math.max(4, W / 60) + 'px)';
+    vlak(om.map(function(q){ return pr(q[0] * 1.02 + 40, q[1] * 1.02 + 50, 0); }), 'rgba(30,40,34,' + (H ? 0.20 : 0.32) + ')');
+    g.restore();
+    poten.forEach(function(v){ g.save(); g.filter = 'blur(3px)'; vlak(v.p.map(function(q){ return pr(q[0] * 1.08 + v.x, q[1] * 1.08 + v.y, 0); }), 'rgba(20,28,24,.35)'); g.restore(); });
+    // een ring tussen twee omtrekken (zelfde aantal punten) op twee hoogtes: alleen de vlakken naar de kijker, van ver naar dicht
+    function ring(pa, za, pb, zb, kleur, lijn){
+      var n = pa.length, vl = [], i;
+      for (i = 0; i < n; i++){ var j = (i + 1) % n, a0 = pa[i], a1 = pa[j], b0 = pb[i], b1 = pb[j];
+        var ux = a1[0] - a0[0], uy = a1[1] - a0[1], vx = b0[0] - a0[0], vy = b0[1] - a0[1], vz = zb - za;
+        var nx = uy * vz, ny = -ux * vz, nz = ux * vy - uy * vx, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
+        if (nx * kr[0] + ny * kr[1] + nz * kr[2] >= 0) continue;
+        var q = [pr(a0[0], a0[1], za), pr(a1[0], a1[1], za), pr(b1[0], b1[1], zb), pr(b0[0], b0[1], zb)];
+        vl.push({ q: q, d: (q[0].d + q[1].d) / 2, k: tint(kleur, [nx, ny, nz]) }); }
+      vl.sort(function(a, c){ return c.d - a.d; }).forEach(function(v){ vlak(v.q, v.k, lijn); });
+    }
+    function deksel(pts, z, kleur, boven){ var zichtbaar = boven ? kr[2] < 0 : kr[2] > 0; if (zichtbaar) vlak(pts.map(function(q){ return pr(q[0], q[1], z); }), tint(kleur, [0, 0, boven ? 1 : -1])); }
+    function tekenPoot(v){
+      if (v.profiel){
+        // omwentelingsvorm: ringen van de vloer naar het blad (van onder gezien omgekeerd), met de naden van de segmenten erop
+        var m = 60, cirkel = function(R){ var a = [], i; for (i = 0; i < m; i++){ var h = i / m * 2 * Math.PI; a.push([v.x + R * Math.cos(h), v.y + R * Math.sin(h)]); } return a; }, pf = v.profiel, k, volg = [];
+        for (k = 0; k < pf.length - 1; k++) volg.push(k); if (kr[2] > 0) volg.reverse();
+        volg.forEach(function(k){ ring(cirkel(v.straal * pf[k][1]), H * pf[k][0], cirkel(v.straal * pf[k + 1][1]), H * pf[k + 1][0], v.kleur); });
+        deksel(cirkel(v.straal), 0, v.kleur, false);
+        g.strokeStyle = 'rgba(40,30,20,.22)'; g.lineWidth = 0.8;
+        for (k = 0; k < v.segmenten; k++){ var hk = (k + .5) / v.segmenten * 2 * Math.PI, nx = Math.cos(hk), ny = Math.sin(hk); if (nx * kr[0] + ny * kr[1] > -0.12) continue;
+          g.beginPath(); pf.forEach(function(s, i){ var pt = pr(v.x + v.straal * s[1] * nx, v.y + v.straal * s[1] * ny, H * s[0]); if (i) g.lineTo(pt.x, pt.y); else g.moveTo(pt.x, pt.y); }); g.stroke(); }
+        return;
+      }
+      var q = v.p.map(function(c){ return [c[0] + v.x, c[1] + v.y]; }), bd = v.bodemD, kb = kleurVan(v.bodem), rond = q.length > 24;
+      if (bd){ ring(q, 0, q, bd, kb); ring(q, bd, q, H, v.kleur, rond ? null : 'rgba(40,30,20,.28)'); } else ring(q, 0, q, H, v.kleur, rond ? null : 'rgba(40,30,20,.28)');
+      deksel(q, 0, bd ? kb : v.kleur, false);
+    }
+    function tekenBlad(){
+      var r = Math.min(20, p.dikte / 2), z = top, lagen = p.lagen, i, stappen = 4;
+      // de lagen van onder naar boven; de bovenste laag krijgt de afgeronde rand (R20), de onderste ook
+      var zz = H, delen = lagen.slice().reverse().map(function(l){ var o = { z0: zz, z1: zz + l.dikte, kleur: kleurVan(l.plaat) }; zz += l.dikte; return o; });
+      if (kr[2] > 0){ deksel(naarBinnen(om, -r * 0), H, delen[0].kleur, false); }
+      delen.forEach(function(o, di){
+        var onder = di === 0, boven = di === delen.length - 1, a = o.z0, b = o.z1, k;
+        if (onder){ for (k = 0; k < stappen; k++){ var h0 = (k / stappen) * Math.PI / 2, h1 = ((k + 1) / stappen) * Math.PI / 2; ring(naarBinnen(om, -(r - r * Math.sin(h0))), H + r - r * Math.cos(h0), naarBinnen(om, -(r - r * Math.sin(h1))), H + r - r * Math.cos(h1), o.kleur); } a = Math.min(b, H + r); }
+        if (boven) b = Math.max(a, top - r);
+        if (b > a) ring(om, a, om, b, o.kleur, delen.length > 1 ? 'rgba(60,40,20,.25)' : null);
+        if (boven) for (k = 0; k < stappen; k++){ var g0 = (k / stappen) * Math.PI / 2, g1 = ((k + 1) / stappen) * Math.PI / 2; ring(naarBinnen(om, -(r - r * Math.cos(g0))), top - r + r * Math.sin(g0), naarBinnen(om, -(r - r * Math.cos(g1))), top - r + r * Math.sin(g1), o.kleur); }
+      });
+      if (kr[2] < 0){
+        var bov = naarBinnen(om, -r).map(function(q){ return pr(q[0], q[1], top); }), kl = delen[delen.length - 1].kleur;
+        vlak(bov, tint(kl, [0, 0, 1]));
+        // een zachte glans over het blad, zodat het geen vlak stuk kleur is
+        var x0 = pr(-L / 2, -B / 2, top), x1 = pr(L / 2, B / 2, top), gl = g.createLinearGradient(x0.x, x0.y, x1.x, x1.y);
+        gl.addColorStop(0, 'rgba(255,255,255,.20)'); gl.addColorStop(.5, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(0,0,0,.10)');
+        g.beginPath(); bov.forEach(function(q, i){ if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.closePath(); g.fillStyle = gl; g.fill();
+      }
+    }
+    // Kijk je van boven de onderkant van het blad, dan eerst de poten (ver naar dicht) en dan het blad. Van onder gezien omgekeerd.
+    var camZ = mid - kr[2] * afstand;
+    poten.sort(function(a, c){ return pr(c.x, c.y, mid).d - pr(a.x, a.y, mid).d; });
+    // de montageplaat ligt verzonken in de onderkant van het blad: je ziet ze als je van onder kijkt
+    function tekenMontage(v){ if (!v.mon || kr[2] <= 0) return; var a = v.mon.l / 2, c = v.mon.b / 2;
+      vlak([[-a, -c], [a, -c], [a, c], [-a, c]].map(function(q){ return pr(v.x + q[0], v.y + q[1], H); }), tint(v.mon.kleur, [0, 0, -1]), 'rgba(255,255,255,.55)'); }
+    if (camZ >= H){ poten.forEach(tekenPoot); tekenBlad(); } else { tekenBlad(); poten.forEach(tekenMontage); poten.forEach(tekenPoot); }
+    // maten onderaan in beeld
+    g.fillStyle = 'rgba(22,33,27,.75)'; g.font = '500 13px Barlow, sans-serif'; g.textBaseline = 'bottom';
+    g.fillText((p.blad === 'rond' ? 'Ø ' + get(L) : get(L) + ' × ' + get(B)) + ' mm · blad ' + get(p.dikte) + ' mm' + (H ? ' · hoogte ' + get(top) + ' mm' : ''), 12, Hh - 10);
+  }
+  (function(){ var cv = $('u-3d'), vast = null;
+    cv.addEventListener('pointerdown', function(e){ vast = { x: e.clientX, y: e.clientY, d: kijk.draai, k: kijk.kantel }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', function(e){ if (!vast) return; kijk.draai = vast.d + (e.clientX - vast.x) * 0.01; kijk.kantel = Math.max(-0.6, Math.min(1.5, vast.k + (e.clientY - vast.y) * 0.008)); teken3d(); });
+    cv.addEventListener('pointerup', function(){ vast = null; }); cv.addEventListener('pointercancel', function(){ vast = null; });
+    cv.addEventListener('wheel', function(e){ e.preventDefault(); kijk.zoom = Math.max(0.5, Math.min(3.5, kijk.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); teken3d(); }, { passive: false });
+    var STAND = { schuin: [-0.65, 0.38], voor: [0, 0.06], kop: [-Math.PI / 2, 0.06], boven: [0, 1.5], onder: [-0.65, -0.45] };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-kijk]'), function(k){ k.onclick = function(){ var s = STAND[k.getAttribute('data-kijk')]; kijk.draai = s[0]; kijk.kantel = s[1]; kijk.zoom = 1; teken3d(); }; });
+    window.addEventListener('resize', teken3d);
+  })();
+
+  // ---------- maak project ----------
+  $('k-project').onclick = function(){
+    if (!laatste) return;
+    var r = laatste.r;
+    $('d-wat').textContent = (r.opAanvraag ? 'Prijs op aanvraag' : eur(r.verkoop) + ' excl. btw') + ' · ' + r.stuklijst.reduce(function(t, s){ return t + s.aantal; }, 0) + ' stukken';
+    $('d-fout').hidden = true; $('d-ja').disabled = false; $('dlg').showModal(); $('d-ref').focus();
+  };
+  $('d-nee').onclick = function(){ $('dlg').close(); };
+  $('d-ja').onclick = function(){
+    $('d-ja').disabled = true; $('d-fout').hidden = true;
+    vraag('/api/tafel/project', {config: laatste.config, ref: $('d-ref').value, soort: $('d-soort').value}).then(function(j){
+      $('dlg').close(); $('d-ref').value = '';
+      $('u-meld').innerHTML = '<div class="melding" style="border-color:var(--groen);background:var(--groen-licht)"><b>Project ' + esc(j.code) + ' is gemaakt</b> (status ' + esc(j.status) + ').<ul><li>Map: ' + esc(j.map) + '</li>'
+        + j.bestanden.map(function(b){ return '<li>' + esc(b) + '</li>'; }).join('') + (j.beslagRegels ? '' : '<li>De beslaglijst is leeg: voor deze poot staat nog geen beslag met artikelcode in de catalogus.</li>')
+        + (j.bestandFout ? '<li class="ontbreekt">' + esc(j.bestandFout) + '</li>' : '') + '</ul><a href="projecten.html">Naar Projecten</a></div>';
+      laad(true);
+    }).catch(function(e){ $('d-fout').hidden = false; $('d-fout').textContent = e.message; $('d-ja').disabled = false; });
+  };
+
+  // ---------- catalogus ----------
+  var INST = [['uurtarief', 'Uurtarief (€)'], ['factorUren', 'Factor uren'], ['factorBeslag', 'Factor beslag'], ['factorPlaat', 'Factor platen'], ['eindfactor', 'Eindfactor'], ['overmaat', 'Overmaat zaagmaat (mm)']];
+  function inv(id, v, extra){ return '<input type="number" step="any" ' + (extra || '') + ' data-k="' + id + '" value="' + (v == null ? '' : esc(v)) + '">'; }
+  function txt(id, v, extra){ return '<input type="text" ' + (extra || '') + ' data-k="' + id + '" value="' + esc(v == null ? '' : v) + '">'; }
+  function vink(id, v){ return '<input type="checkbox" data-k="' + id + '"' + (v ? ' checked' : '') + '>'; }
+  var platenTekst = function(l){ return (l || []).map(function(x){ return x.plaat; }).join('; '); };
+  var platenLijst = function(t){ return String(t || '').split(';').map(function(s){ return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean).map(function(s){ return {plaat: s, dikte: dikteUit(s)}; }); };
+  function toonCatalogus(){
+    var i = cat.instellingen, po = i.pootOpties || {};
+    $('c-inst').innerHTML = INST.map(function(x){ return '<div class="veld"><label>' + x[1] + '</label>' + inv('inst.' + x[0], i[x[0]]) + '</div>'; }).join('');
+    $('c-stock').value = (i.stockPlaten || []).join('; ');
+    $('c-half').checked = i.halvePlaat === 'werkblad';
+    $('c-bodem').value = platenTekst(po.bodem); $('c-montage').value = platenTekst(po.montage);
+    $('c-blad').innerHTML = '<tr><th>Vorm</th><th>Prijs op aanvraag boven lengte (mm)</th><th>Uren blad</th><th>Standaard aantal poten</th></tr>'
+      + cat.bladtypes.map(function(b, bi){ return '<tr><td>' + txt('blad.' + bi + '.naam', b.naam) + '</td><td>' + inv('blad.' + bi + '.aanvraagBovenL', b.aanvraagBovenL, 'class="smal"') + '</td><td>' + inv('blad.' + bi + '.uren', b.uren, 'class="smal"') + '</td><td>' + inv('blad.' + bi + '.poten', b.poten, 'class="smal" min="0" max="4" step="1"') + '</td></tr>'; }).join('');
+    $('c-mat').innerHTML = '<tr><th>Naam</th><th>Lagen</th><th>Overlappend</th><th>Extra uren</th><th>Transport erbij</th><th>Transport (€)</th><th>Grootste blad</th><th></th></tr>'
+      + cat.bladmaterialen.map(function(m, mi){ var k = 'mat.' + mi + '.';
+        return '<tr><td>' + txt(k + 'naam', m.naam) + '</td><td>' + txt(k + 'lagen', platenTekst(m.lagen), 'data-t="platen" list="plaatlijst"') + '<div class="klein">' + get(m.dikte) + ' mm</div></td><td>' + vink(k + 'overlappend', m.overlappend) + '</td><td>' + inv(k + 'urenExtra', m.urenExtra, 'class="smal"') + '</td><td>' + vink(k + 'transportNodig', m.transportNodig) + '</td><td>' + inv(k + 'transport', m.transport, 'class="smal"') + '</td><td>' + esc(maxTekst(maxBlad[m.id])) + '</td><td><button class="knop klein" data-matweg="' + mi + '">Weg</button></td></tr>'; }).join('');
+    $('c-poten').innerHTML = cat.poottypes.map(function(p, pi){
+      return '<div class="poot-kaart"><div class="rijtje"><div class="veld breed"><label>Naam</label>' + txt('poot.' + pi + '.naam', p.naam) + '</div>'
+        + '<div class="veld"><label>Hoogte (mm)</label>' + inv('poot.' + pi + '.hoogte', p.hoogte) + '</div><div class="veld"><label>Uren</label>' + inv('poot.' + pi + '.uren', p.uren) + '</div><div class="veld"><label>Beslag forfait (€)</label>' + inv('poot.' + pi + '.beslag', p.beslag) + '</div>'
+        + '<div class="veld"><label>Kamer L × B</label><div class="naast">' + inv('poot.' + pi + '.kamer.0', (p.kamer || [])[0]) + inv('poot.' + pi + '.kamer.1', (p.kamer || [])[1]) + '</div></div></div>'
+        + (p.alleenMet ? '<div class="klein" style="margin-bottom:6px">Kan alleen samen met: ' + esc((cat.poottypes.filter(function(q){ return q.id === p.alleenMet; })[0] || {}).naam) + '</div>' : '')
+        + '<div class="tabelwrap"><table class="t"><tr><th>Stuk</th><th>Is de</th><th>Plaat (naam in Materialen)</th><th>Dikte</th><th>Lengte</th><th>Breedte</th><th>Aantal</th><th></th></tr>'
+        + p.stuklijst.map(function(s, si){ var k = 'poot.' + pi + '.stuklijst.' + si + '.';
+            return '<tr><td>' + txt(k + 'naam', s.naam) + '</td><td><select data-k="' + k + 'rol"><option value=""' + (!s.rol ? ' selected' : '') + '>–</option><option value="bodem"' + (s.rol === 'bodem' ? ' selected' : '') + '>bodemplaat</option><option value="montage"' + (s.rol === 'montage' ? ' selected' : '') + '>montageplaat</option></select></td><td>' + txt(k + 'plaat', s.plaat, 'list="plaatlijst"') + '</td><td>' + inv(k + 'dikte', s.dikte, 'class="smal"') + '</td><td>' + inv(k + 'l', s.l, 'class="smal"') + '</td><td>' + inv(k + 'b', s.b, 'class="smal"') + '</td><td>' + inv(k + 'aantal', s.aantal, 'class="smal" step="1"') + '</td><td><button class="knop klein" data-weg="stuklijst" data-p="' + pi + '" data-i="' + si + '">Weg</button></td></tr>'; }).join('')
+        + '</table></div><button class="knop klein" data-bij="stuklijst" data-p="' + pi + '" style="margin:6px 0 10px">Stuk toevoegen</button>'
+        + '<div class="tabelwrap"><table class="t"><tr><th>Beslag: artikelcode</th><th>Aantal per poot</th><th></th></tr>'
+        + (p.beslaglijst || []).map(function(a, ai){ var k = 'poot.' + pi + '.beslaglijst.' + ai + '.'; return '<tr><td>' + txt(k + 'ref', a.ref) + '</td><td>' + inv(k + 'aantal', a.aantal, 'class="smal"') + '</td><td><button class="knop klein" data-weg="beslaglijst" data-p="' + pi + '" data-i="' + ai + '">Weg</button></td></tr>'; }).join('')
+        + '</table></div><button class="knop klein" data-bij="beslaglijst" data-p="' + pi + '" style="margin-top:6px">Beslag toevoegen</button>'
+        + '<div class="klein" style="margin-top:4px">Het forfait telt voor de prijs. De artikelcodes komen in de beslaglijst van het project.</div></div>'; }).join('');
+    $('c-platen').innerHTML = '<tr><th>Plaat</th><th>Formaten en prijs per m²</th></tr>' + platen.map(function(p){
+      var goed = p.formaten.filter(function(f){ return f.prijs > 0 && f.prijs < (cat.instellingen.onbekendePrijs || 9999); });
+      return '<tr><td>' + esc(p.naam) + '</td><td>' + (p.formaten.length ? p.formaten.map(function(f){ return f.l + ' × ' + f.b + ': ' + eur(f.prijs) + (f.datum ? ' (' + esc(f.datum) + ')' : ''); }).join('<br>') : '') + (goed.length ? '' : '<span class="ontbreekt">' + (p.formaten.length ? ' geen prijs' : 'staat niet in Materialen') + '</span>') + '</td></tr>'; }).join('');
+  }
+  // de velden teruglezen in de catalogus (data-k = pad in de catalogus)
+  function leesVelden(){
+    var c = JSON.parse(JSON.stringify(cat)), wortel = { inst: c.instellingen, blad: c.bladtypes, mat: c.bladmaterialen, poot: c.poottypes };
+    Array.prototype.forEach.call(document.querySelectorAll('#tab-catalogus [data-k]'), function(e){
+      var pad = e.getAttribute('data-k').split('.'), o = wortel[pad[0]];
+      for (var i = 1; i < pad.length - 1; i++){ if (o[pad[i]] == null) o[pad[i]] = /^\d+$/.test(pad[i + 1]) ? [] : {}; o = o[pad[i]]; }
+      var k = pad[pad.length - 1], v = e.type === 'checkbox' ? e.checked : (e.getAttribute('data-t') === 'platen' ? platenLijst(e.value) : (e.type === 'number' ? (e.value === '' ? null : num(e.value)) : e.value.trim()));
+      if (v === null && (k === 'aanvraagBovenL' || k === 'urenExtra')) delete o[k]; else o[k] = v;
+    });
+    c.poottypes.forEach(function(p){ if (p.kamer && p.kamer[0] == null && p.kamer[1] == null) p.kamer = null; });
+    c.instellingen.stockPlaten = $('c-stock').value.split(';').map(function(s){ return s.trim(); }).filter(Boolean);
+    c.instellingen.halvePlaat = $('c-half').checked ? 'werkblad' : '';
+    c.instellingen.pootOpties = { bodem: platenLijst($('c-bodem').value), montage: platenLijst($('c-montage').value) };
+    return c;
+  }
+  $('c-poten').onclick = function(e){
+    var k = e.target; if (!k.getAttribute) return;
+    var bij = k.getAttribute('data-bij'), weg = k.getAttribute('data-weg'); if (!bij && !weg) return;
+    cat = leesVelden(); var p = cat.poottypes[+k.getAttribute('data-p')];
+    if (bij){ p[bij] = p[bij] || []; p[bij].push(bij === 'stuklijst' ? {naam: '', rol: '', plaat: '', dikte: null, l: null, b: null, aantal: 1} : {ref: '', aantal: 1}); }
+    else p[weg].splice(+k.getAttribute('data-i'), 1);
+    toonCatalogus();
+  };
+  $('c-matbij').onclick = function(){ cat = leesVelden(); cat.bladmaterialen.push({ id: 'm' + Date.now().toString(36), naam: '', dikte: 0, lagen: [] }); toonCatalogus(); };
+  $('c-mat').onclick = function(e){ var i = e.target.getAttribute && e.target.getAttribute('data-matweg'); if (i == null) return; cat = leesVelden(); cat.bladmaterialen.splice(+i, 1); toonCatalogus(); };
+  $('c-bewaar').onclick = function(){
+    $('c-bewaar').disabled = true;
+    vraag('/api/tafel/catalogus', {catalogus: leesVelden()}).then(function(j){
+      cat = j.catalogus; platen = j.platen; maxBlad = j.maxBlad; toonCatalogus();
+      var oud = configNu(); vulKeuzes(); bouwBlad(oud); reken();
+      $('c-meld').innerHTML = '<div class="melding" style="border-color:var(--groen);background:var(--groen-licht)">De catalogus is bewaard.</div>'; window.scrollTo(0, 0);
+    }).catch(function(e){ $('c-meld').innerHTML = '<div class="melding fout">' + esc(e.message) + '</div>'; window.scrollTo(0, 0); })
+      .then(function(){ $('c-bewaar').disabled = false; });
+  };
+
+  // ---------- gemaakte projecten ----------
+  function toonGemaakt(){
+    $('g-lijst').innerHTML = gemaakt.length ? '<tr><th>Project</th><th>Referentie</th><th>Tafel</th><th class="r">Verkoop excl. btw</th><th>Gemaakt</th><th></th></tr>' + gemaakt.map(function(g, i){
+      return '<tr><td><a href="project.html?code=' + encodeURIComponent(g.project) + '">' + esc(g.project) + '</a></td><td>' + esc(g.ref) + '</td><td>' + esc(g.omschrijving) + '</td><td class="r">' + (g.opAanvraag ? 'op aanvraag' : eur(g.verkoop)) + '</td><td>' + esc(new Date(g.tijd).toLocaleDateString('nl-BE')) + ' · ' + esc(g.door) + '</td><td><button class="knop klein" data-open="' + i + '">Opnieuw openen</button></td></tr>'; }).join('')
+      : '<tr><td class="klein">Er is nog geen project gemaakt in de configurator.</td></tr>';
+  }
+  $('g-lijst').onclick = function(e){
+    var i = e.target.getAttribute && e.target.getAttribute('data-open'); if (i == null) return;
+    var c = gemaakt[+i].config;
+    if (!$('f-blad').querySelector('option[value="' + c.blad + '"]')) return toonFout('Dit bladtype staat niet meer in de catalogus.');
+    $('f-blad').value = c.blad; if ($('f-mat').querySelector('option[value="' + c.materiaal + '"]')) $('f-mat').value = c.materiaal; $('f-tgroef').checked = !!c.tgroeven;
+    if (c.materiaal === 'eigen'){ $('f-lagen').innerHTML = ''; (c.lagen || []).forEach(function(l){ laagRij(l.plaat); }); $('f-overlap').checked = !!c.overlappend; }
+    toonMat(); bouwBlad(c); reken();
+    document.querySelector('.tab[data-tab="samen"]').click();
+  };
+
+  function laad(alleenLijst){
+    return vraag('/api/portaal/tafel').then(function(j){
+      gemaakt = j.projecten; toonGemaakt(); if (alleenLijst) return;
+      cat = j.catalogus; platen = j.platen; maxBlad = j.maxBlad;
+      $('plaatlijst').innerHTML = j.plaatNamen.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('');
+      vulKeuzes(); bouwBlad(); toonCatalogus(); reken();
+      if (MODULE) window.parent.postMessage({asbTafel: 'klaar'}, location.origin);
+    }).catch(function(e){ $('stand').textContent = ''; toonFout(e.message); });
+  }
+  // ---------- 7.51: de configurator als module in de calculatie (tafel.html?module=1 in een venster van prijs.html) ----------
+  var MODULE = /[?&]module=1(&|$)/.test(location.search) && window.parent !== window;
+  function zetConfig(c){
+    if (!c || !$('f-blad').querySelector('option[value="' + c.blad + '"]')) return toonFout('Dit bladtype staat niet meer in de catalogus.');
+    $('f-blad').value = c.blad; if ($('f-mat').querySelector('option[value="' + c.materiaal + '"]')) $('f-mat').value = c.materiaal; $('f-tgroef').checked = !!c.tgroeven;
+    if (c.materiaal === 'eigen'){ $('f-lagen').innerHTML = ''; (c.lagen || []).forEach(function(l){ laagRij(l.plaat); }); $('f-overlap').checked = !!c.overlappend; }
+    toonMat(); bouwBlad(c);
+    if (c.poot && c.plaatsen && c.plaatsen.length && $('f-plaats')){   // de plaatsen die het bureau zelf koos
+      $('f-plaats').value = 'eigen'; plaatsRijen(); vulVoorstel = false;
+      c.plaatsen.forEach(function(q, i){ if ($('f-px' + i)){ $('f-px' + i).value = q.x; $('f-py' + i).value = q.y; } });
+    }
+    reken();
+  }
+  if (MODULE){
+    document.body.className += ' inmodule';
+    $('k-module').hidden = false; $('k-moduleweg').hidden = false;
+    $('k-module').onclick = function(){ if (laatste && !((laatste.r || {}).fouten || []).length) window.parent.postMessage({asbTafel: 'kies', config: laatste.config}, location.origin); };
+    $('k-moduleweg').onclick = function(){ window.parent.postMessage({asbTafel: 'sluit'}, location.origin); };
+    window.addEventListener('message', function(e){
+      if (e.origin !== location.origin || e.source !== window.parent || !e.data || e.data.asbTafel !== 'config') return;
+      if (e.data.knop) $('k-module').textContent = e.data.knop;
+      if (e.data.config) zetConfig(e.data.config);
+    });
+  }
+
+  $('f-blad').onchange = function(){ bouwBlad(); reken(); };
+  $('f-mat').onchange = function(){ toonMat(); reken(); }; $('f-tgroef').onchange = reken;
+  laad();
+})();
+</script>
+</body>
+</html>
