@@ -1,0 +1,35 @@
+<style>
+.sk-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.sk-tabs .knop[aria-pressed=true]{background:#16201b;color:#fff;border-color:#16201b}
+.sk-filter{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;align-items:end;margin-bottom:10px}.sk-filter label{margin:0}
+.sk-lijst{width:100%;border-collapse:collapse}.sk-lijst th{text-align:left;font-size:15px;padding:8px 10px;border-bottom:2px solid #16201b;white-space:nowrap}.sk-lijst td{padding:9px 10px;border-bottom:1px solid #d9dfd8;vertical-align:middle}
+.sk-lijst .r{text-align:right;white-space:nowrap}.sk-lijst s{color:#5c665f;font-size:15px;margin-right:6px}.sk-wrap{overflow-x:auto;border:1px solid #d9dfd8;border-radius:8px;background:#fff}
+.sk-lijst td:nth-child(3){white-space:nowrap}.sk-filter select{min-height:51px}.sk-balk{position:sticky;bottom:0;display:flex;gap:14px;align-items:center;justify-content:space-between;background:#16201b;color:#fff;border-radius:8px;padding:10px 14px;margin-top:10px;font-weight:600}.sk-balk[hidden]{display:none}.sk-balk .knop{background:#fff}.sk-mand{scroll-margin-top:100px}
+.sk-fin{display:block;color:#8a5a00;font-size:15px;font-weight:600}.sk-finmeld{background:#fdf0d5;border-left:5px solid #c98a1b;border-radius:6px;padding:12px 14px;margin:0 0 12px}
+.sk-kort{display:inline-block;background:#1f6b45;color:#fff;border-radius:999px;padding:1px 9px;font-size:14px;font-weight:600;white-space:nowrap}
+.sk-mand{margin-top:22px;border-top:3px solid #16201b;padding-top:14px}.sk-stuk{border:1px solid #d9dfd8;border-radius:8px;background:#fff;padding:12px 14px;margin-bottom:10px}
+.sk-kop{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between}.sk-kop input[type=number]{width:76px;margin:0}.sk-kop label{margin:0}
+.sk-zaag{margin-top:10px}.sk-zaag table{border-collapse:collapse}.sk-zaag th{font-size:14px;text-align:left;padding:2px 6px}.sk-zaag td{padding:3px 6px}.sk-zaag input:not([type=checkbox]){width:92px;margin:0;padding:7px 8px}.sk-zaag input.ref{width:150px}
+.sk-plan{display:block;width:100%;max-width:420px;max-height:240px;margin-top:10px}.sk-fout{color:#B3261E;font-weight:600;margin:8px 0 0}
+@media (max-width:700px){.sk-filter{grid-template-columns:1fr 1fr}.sk-filter label:first-child{grid-column:1/-1}.sk-lijst thead{display:none}.sk-lijst tr{display:grid;grid-template-columns:1fr auto;padding:8px 0;border-bottom:1px solid #d9dfd8}.sk-lijst td{border:0;padding:2px 10px}.sk-lijst td:first-child{grid-column:1/-1;font-weight:600}.sk-lijst td.r{text-align:left}.sk-lijst td.knopcel{text-align:right}}
+</style>
+<form class="formulier ptvak" id="pt-stock" hidden novalidate>
+<h3>Resten en platen uit stock</h3>
+<p class="klein">Dit is een aanvraag: wij bevestigen voor u komt afhalen of voor wij zagen. Prijzen per stuk, excl. btw.</p>
+<div class="sk-tabs"><button type="button" class="knop" data-sktab="rest" aria-pressed="true">Resten</button><button type="button" class="knop" data-sktab="plaat" aria-pressed="false">Volle platen</button></div>
+<div class="sk-filter"><label>Zoeken<input type="search" id="sk-zoek" placeholder="Bv. noir muteba"></label><label>Dikte<select id="sk-dikte"></select></label><label>Minstens lang (mm)<input type="text" inputmode="numeric" id="sk-l"></label><label>Minstens breed (mm)<input type="text" inputmode="numeric" id="sk-b"></label></div>
+<label class="vink" id="sk-kortvak"><input type="checkbox" id="sk-kort"><span>Alleen met korting</span></label>
+<p class="klein" id="sk-tel" role="status"></p>
+<div class="sk-wrap"><table class="sk-lijst"><thead><tr><th>Materiaal</th><th class="r">Lengte × breedte</th><th>Nerf</th><th class="r">Beschikbaar</th><th>Korting</th><th class="r">Prijs per stuk</th><th></th></tr></thead><tbody id="sk-rijen"></tbody></table></div>
+<div class="knoppen" style="margin:10px 0 0"><button type="button" class="knop" id="sk-meer" hidden>Toon meer</button></div>
+<div class="sk-balk" id="sk-balk" hidden><span id="sk-balktekst" role="status"></span><button type="button" class="knop" id="sk-naar">Naar uw keuze</button></div>
+<div class="sk-mand" id="sk-mand" hidden>
+<h3>Uw keuze</h3>
+<p class="sk-finmeld" id="sk-finmeld" role="status" hidden><b>Let op: fineer kan verkleurd zijn.</b> Kom de stukken het best eerst bekijken voor u ze koopt of laat verzagen. Bel ons op 014 21 73 31 om af te spreken.</p>
+<div id="sk-keuze"></div>
+<p id="sk-prijs" class="ptprijs" role="status"></p>
+<div class="pttwee"><label>Uw referentie<input type="text" id="sk-ref" maxlength="80"></label><label>Gewenst tegen <span class="klein">(niet verplicht)</span><input type="date" id="sk-gewenst"></label></div>
+<label>Opmerking <span class="klein">(niet verplicht)</span><textarea id="sk-opm" rows="3" maxlength="1000"></textarea></label>
+</div>
+<p id="sk-fout" class="ptfout" role="alert" hidden></p>
+<div class="knoppen"><button type="submit" class="knop hoofd" id="sk-ok" hidden>Verstuur de aanvraag</button><button type="button" class="knop" data-sluit>Sluiten</button></div>
+</form>

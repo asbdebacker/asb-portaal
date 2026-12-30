@@ -3,6 +3,7 @@
 // Foto's staan in site\foto; zolang een foto ontbreekt, staat er een grijs vlak met de omschrijving.
 'use strict';
 const fs = require('fs'), path = require('path');
+const STOCKPAGINA = n => fs.readFileSync(path.join(__dirname, 'stockpagina', n), 'utf8');      // de module resten en platen uit stock
 const UIT = path.join(__dirname, 'site');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -213,7 +214,7 @@ P['portaal.html'] = ['Klantenportaal', 'Het klantenportaal van ASB De Backer: va
 <p class="klein">Dit overzicht toont de stand in ons atelier, zonder prijzen of documenten. Een vraag over een project? Bel ${BEDRIJF.tel} of mail <a href="mailto:${BEDRIJF.mail}">${BEDRIJF.mail}</a>.</p>
 
 <h2 class="ptaf" style="margin-top:34px">Iets aanvragen</h2>
-<div class="knoppen" style="margin-top:0"><button type="button" class="knop hoofd" id="pt-k-zaag">Zaaglijst bestellen</button><button type="button" class="knop hoofd" id="pt-k-kast" hidden>Kasten samenstellen</button><button type="button" class="knop hoofd" id="pt-k-tafel" hidden>Tafel samenstellen</button><button type="button" class="knop" id="pt-k-opn">Stuk opnieuw bestellen</button></div>
+<div class="knoppen" style="margin-top:0"><button type="button" class="knop hoofd" id="pt-k-zaag">Zaaglijst bestellen</button><button type="button" class="knop hoofd" id="pt-k-kast" hidden>Kasten samenstellen</button><button type="button" class="knop hoofd" id="pt-k-tafel" hidden>Tafel samenstellen</button><button type="button" class="knop hoofd" id="pt-k-stock" hidden>Resten en platen uit stock</button><button type="button" class="knop" id="pt-k-opn">Stuk opnieuw bestellen</button></div>
 <p id="pt-gelukt" class="ptgelukt" role="status" hidden></p>
 
 <form class="formulier ptvak" id="pt-zaag" hidden novalidate>
@@ -263,6 +264,7 @@ P['portaal.html'] = ['Klantenportaal', 'Het klantenportaal van ASB De Backer: va
 </div>
 </div>
 
+${STOCKPAGINA('stock.html')}
 <div id="pt-av" hidden><h2 class="ptaf" style="margin-top:34px">Uw aanvragen</h2><ul id="pt-avlijst" class="ptaflijst"></ul></div>
 </div></section>
 <script>
@@ -311,7 +313,7 @@ P['portaal.html'] = ['Klantenportaal', 'Het klantenportaal van ASB De Backer: va
     if (!$('o-urgentie').children.length) $('o-urgentie').innerHTML = Object.keys(d.urgenties).map(function(k, i){ return '<label class="vink"><input type="radio" name="o-urg" value="' + k + '"' + (i === 0 ? ' checked' : '') + '><span>' + esc(d.urgenties[k]) + '</span></label>'; }).join('');
   }
   var foutIn = function(id, t){ $(id).textContent = t || ''; $(id).hidden = !t; if (t) $(id).scrollIntoView({block: 'center'}); };
-  function open(welk){ $('pt-zaag').hidden = welk !== 'zaag'; $('pt-opn').hidden = welk !== 'opn'; $('pt-best').hidden = welk !== 'best'; $('pt-gelukt').hidden = true; if (welk) $(welk === 'zaag' ? 'pt-zaag' : welk === 'best' ? 'pt-best' : 'pt-opn').scrollIntoView({block: 'start'}); }
+  function open(welk){ $('pt-zaag').hidden = welk !== 'zaag'; $('pt-opn').hidden = welk !== 'opn'; $('pt-best').hidden = welk !== 'best'; $('pt-stock').hidden = welk !== 'stock'; $('pt-gelukt').hidden = true; if (welk) $(welk === 'zaag' ? 'pt-zaag' : welk === 'best' ? 'pt-best' : welk === 'stock' ? 'pt-stock' : 'pt-opn').scrollIntoView({block: 'start'}); }
   function gelukt(tekst){ open(''); $('pt-gelukt').textContent = tekst; $('pt-gelukt').hidden = false; laad().then(function(){ $('pt-gelukt').hidden = false; $('pt-gelukt').scrollIntoView({block: 'center'}); }); }
   $('pt-k-zaag').addEventListener('click', function(){ if (!$('z-regels').children.length) { regel(); regel(); regel(); } open('zaag'); });
   $('pt-k-opn').addEventListener('click', function(){ open('opn'); });
@@ -438,6 +440,7 @@ P['portaal.html'] = ['Klantenportaal', 'Het klantenportaal van ASB De Backer: va
       .then(function(){ $('o-ok').disabled = false; });
   });
 
+${STOCKPAGINA('stock-script.txt')}
   // ---------- modules: de kasten configurator en de tafelconfigurator ----------
   // De configurator draait in een venster, op dezelfde manier als in het werkplatform op kantoor. Het portaal rekent de prijs;
   // de klant ziet alleen het totaal. Een kast of een tafel die hij instuurt is een bestelling.
@@ -446,7 +449,7 @@ P['portaal.html'] = ['Klantenportaal', 'Het klantenportaal van ASB De Backer: va
   var ontwerpSleutel = function(){ return 'asb-portaal-kasten:' + modWie; };
   function toonModules(d){
     var m = d.modules || ['zaaglijst'];
-    $('pt-k-zaag').hidden = m.indexOf('zaaglijst') < 0; $('pt-k-kast').hidden = m.indexOf('kasten') < 0; $('pt-k-tafel').hidden = m.indexOf('tafel') < 0;
+    $('pt-k-zaag').hidden = m.indexOf('zaaglijst') < 0; $('pt-k-kast').hidden = m.indexOf('kasten') < 0; $('pt-k-tafel').hidden = m.indexOf('tafel') < 0; $('pt-k-stock').hidden = m.indexOf('stock') < 0;
     if (modWie !== d.mail){ modWie = d.mail; modKasten = null; modRuimte = null; modTafel = null;
       try { var o = JSON.parse(localStorage.getItem(ontwerpSleutel()) || 'null'); if (o && o.kasten && o.kasten.length){ modKasten = o.kasten; modRuimte = o.ruimte || null; } } catch (e) {} }
   }

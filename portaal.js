@@ -13,7 +13,8 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PRIJS = require('./prijs.js');                                              // de richtprijs van een zaaglijst (zie prijs.js)
 const KASTPRIJS = require('./kastprijs.js'), TAFELPRIJS = require('./tafelprijs.js');   // de modules kasten configurator en tafel AB (zie daar)
-const MODULES = ['zaaglijst', 'kasten', 'tafel'], MODULE_MAP = path.join(__dirname, 'modules');
+const STOCK = require('./stock.js');                                              // de module resten en platen uit stock
+const MODULES = ['zaaglijst', 'kasten', 'tafel', 'stock'], MODULE_MAP = path.join(__dirname, 'modules');
 const SLEUTEL = String(process.env.PORTAAL_SLEUTEL || process.env.TEST_SLEUTEL || '').trim();
 const MAP = process.env.PORTAAL_MAP || path.join(__dirname, 'gegevens');
 const SESSIE_MS = 30 * 86400000, OUD_MS = 2 * 3600000, KOEK = 'asb_portaal';
@@ -82,7 +83,8 @@ function schoon(b) {
   let kast = null, tafel = null;
   try { kast = prijs && b.prijs && b.prijs.kast ? KASTPRIJS.schoon(b.prijs.kast, prijs.materialen) : null; } catch (e) { kast = null; }
   try { tafel = b.prijs && b.prijs.tafel ? TAFELPRIJS.schoon(b.prijs.tafel) : null; } catch (e) { tafel = null; }
-  return { stand: { ontvangen: new Date().toISOString(), verstuurd: tekst(b.verstuurd, 30), universeel, klanten, accounts, projecten, aanvragen, prijs, modules, kast, tafel } };
+  let stock = null; try { stock = STOCK.schoon(b.stock); } catch (e) { stock = null; }
+  return { stand: { ontvangen: new Date().toISOString(), verstuurd: tekst(b.verstuurd, 30), universeel, klanten, accounts, projecten, aanvragen, prijs, modules, kast, tafel, stock } };
 }
 
 // ---------- wachtwoorden: het portaal kent alleen de vingerafdruk (scrypt met een eigen zout), gemaakt op kantoor ----------
@@ -164,7 +166,7 @@ function schoonOpnieuw(b, codes) {
 // welke modules een klant heeft
 const modulesVan = (stand, afk) => (stand.modules ? (stand.modules[afk] || []) : ['zaaglijst']);
 const stuks = lijst => lijst.reduce((t, k) => t + (Math.round(getal(k && k.aantal)) || 1), 0);
-const titelVan = a => a.soort === 'kasten' ? `Kasten ${a.ref} (${stuks(a.kasten)} ${stuks(a.kasten) === 1 ? 'kast' : 'kasten'}, ${a.assemblage === 'zonder' ? 'als pakket' : 'gemonteerd'})` : a.soort === 'tafel' ? `Tafel ${a.ref}: ${a.aantal} × ${a.omschrijving || 'tafel'}` : a.soort === 'zaaglijst' ? `Zaaglijst ${a.ref} (${a.regels.length} ${a.regels.length === 1 ? 'regel' : 'regels'}, ${a.regels.reduce((t, r) => t + r.aantal, 0)} stukken)` : `Stuk opnieuw: ${a.aantal} × ${a.stuk.split('\n')[0].slice(0, 80)}`;
+const titelVan = a => a.soort === 'stock' ? `Uit stock ${a.ref} (${a.regels.reduce((t, r) => t + r.aantal, 0)} ${a.regels.reduce((t, r) => t + r.aantal, 0) === 1 ? 'stuk' : 'stukken'}${a.regels.some(r => r.stukken.length) ? ', met zaagwerk' : ', af te halen'})` : a.soort === 'kasten' ? `Kasten ${a.ref} (${stuks(a.kasten)} ${stuks(a.kasten) === 1 ? 'kast' : 'kasten'}, ${a.assemblage === 'zonder' ? 'als pakket' : 'gemonteerd'})` : a.soort === 'tafel' ? `Tafel ${a.ref}: ${a.aantal} × ${a.omschrijving || 'tafel'}` : a.soort === 'zaaglijst' ? `Zaaglijst ${a.ref} (${a.regels.length} ${a.regels.length === 1 ? 'regel' : 'regels'}, ${a.regels.reduce((t, r) => t + r.aantal, 0)} stukken)` : `Stuk opnieuw: ${a.aantal} × ${a.stuk.split('\n')[0].slice(0, 80)}`;
 // alleen verzoeken van de eigen site: JSON, en als de browser zegt vanwaar het komt, moet dat deze site zijn
 // Bij de hosting staat er een tussenserver voor de toepassing: de kop Host is daar niet het adres van de site (vastgesteld
 // op 27/11/2026: elk verzoek uit een browser werd geweigerd). Daarom, in deze volgorde:
@@ -327,6 +329,21 @@ async function behandel(req, res, pad) {
       const aantal = Math.round(getal(b.aantal)) || 1; if (!(aantal >= 1 && aantal <= 50)) return stuur(res, 400, { fout: 'Het aantal moet tussen 1 en 50 liggen.' }), true;
       const inhoud = { soort: 'tafel', ref, gewenst, opmerking: lang(b.opmerking, 1000), aantal, config: r.config, omschrijving: k.omschrijving || 'Tafel', richtprijs: k.opAanvraag ? null : k.verkoop, richtReden: k.opAanvraag ? 'prijs op aanvraag' : '' };
       const antwoord = await bewaarAanvraag(w, inhoud); return stuur(res, antwoord.code, antwoord.j), true;
+    }
+    // ---------- module resten en platen uit stock: de lijst, de prijs en de aanvraag ----------
+    if ((pad === '/api/portaal/stock' && req.method === 'GET') || ((pad === '/api/portaal/stock/prijs' || pad === '/api/portaal/stock/bestel') && req.method === 'POST')) {
+      const w = await wieIs(req); if (!w) return stuur(res, 401, { fout: 'Meld u aan.' }), true;
+      const a = w.account; if (!modulesVan(w.stand, a.klantAfk).includes('stock')) return stuur(res, 403, { fout: 'Deze module staat niet aan voor uw account.' }), true;
+      const vast = STOCK.vastgehouden(await lees('aanvragen', []), w.stand.aanvragen);
+      if (req.method === 'GET') { const l = STOCK.lijst(w.stand.stock, a.klantAfk, vast); return l ? stuur(res, 200, l) : stuur(res, 503, { fout: 'De stock is nu niet beschikbaar. Bel of mail ons.' }), true; }
+      if (pad.endsWith('prijs') && teVeelPrijs(a.id)) return stuur(res, 429, { fout: 'Even geduld.' }), true;
+      let b; try { b = JSON.parse(await leesBody(req, 200000)); } catch (e) { b = null; } if (!b || typeof b !== 'object') return stuur(res, 400, { fout: 'De aanvraag kon niet gelezen worden.' }), true;
+      const r = STOCK.reken(w.stand.stock, w.stand.prijs, a.klantAfk, b.regels, vast);
+      if (pad.endsWith('prijs')) return stuur(res, 200, { totaal: r.totaal, fout: r.fout, regels: r.regels.map(o => ({ soort: o.soort, id: o.id, fout: o.fout, prijs: o.prijs, zaag: o.zaag, plan: o.plan })) }), true;
+      const ref = tekst(b.ref, 80); if (!ref) return stuur(res, 400, { fout: 'Geef uw referentie voor deze aanvraag.' }), true;
+      const gewenst = tekst(b.gewenst, 10); if (gewenst && (!/^\d{4}-\d{2}-\d{2}$/.test(gewenst) || isNaN(new Date(gewenst)))) return stuur(res, 400, { fout: 'De gewenste datum is niet geldig.' }), true;
+      if (r.fout) return stuur(res, 400, { fout: r.fout }), true;
+      const antwoord = await bewaarAanvraag(w, { soort: 'stock', ref, gewenst, opmerking: lang(b.opmerking, 1000), regels: STOCK.bestelRegels(r), richtprijs: r.totaal, richtReden: r.totaal == null ? 'prijs op aanvraag' : '' }); return stuur(res, antwoord.code, antwoord.j), true;
     }
     if ((pad === '/api/portaal/zaaglijst' || pad === '/api/portaal/opnieuw') && req.method === 'POST') {
       const w = await wieIs(req); if (!w) return stuur(res, 401, { fout: 'Meld u aan.' }), true;

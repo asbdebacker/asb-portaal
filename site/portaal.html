@@ -40,7 +40,7 @@
 <p class="klein">Dit overzicht toont de stand in ons atelier, zonder prijzen of documenten. Een vraag over een project? Bel 014 21 73 31 of mail <a href="mailto:info@asbdebacker.be">info@asbdebacker.be</a>.</p>
 
 <h2 class="ptaf" style="margin-top:34px">Iets aanvragen</h2>
-<div class="knoppen" style="margin-top:0"><button type="button" class="knop hoofd" id="pt-k-zaag">Zaaglijst bestellen</button><button type="button" class="knop hoofd" id="pt-k-kast" hidden>Kasten samenstellen</button><button type="button" class="knop hoofd" id="pt-k-tafel" hidden>Tafel samenstellen</button><button type="button" class="knop" id="pt-k-opn">Stuk opnieuw bestellen</button></div>
+<div class="knoppen" style="margin-top:0"><button type="button" class="knop hoofd" id="pt-k-zaag">Zaaglijst bestellen</button><button type="button" class="knop hoofd" id="pt-k-kast" hidden>Kasten samenstellen</button><button type="button" class="knop hoofd" id="pt-k-tafel" hidden>Tafel samenstellen</button><button type="button" class="knop hoofd" id="pt-k-stock" hidden>Resten en platen uit stock</button><button type="button" class="knop" id="pt-k-opn">Stuk opnieuw bestellen</button></div>
 <p id="pt-gelukt" class="ptgelukt" role="status" hidden></p>
 
 <form class="formulier ptvak" id="pt-zaag" hidden novalidate>
@@ -90,6 +90,42 @@
 </div>
 </div>
 
+<style>
+.sk-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.sk-tabs .knop[aria-pressed=true]{background:#16201b;color:#fff;border-color:#16201b}
+.sk-filter{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;align-items:end;margin-bottom:10px}.sk-filter label{margin:0}
+.sk-lijst{width:100%;border-collapse:collapse}.sk-lijst th{text-align:left;font-size:15px;padding:8px 10px;border-bottom:2px solid #16201b;white-space:nowrap}.sk-lijst td{padding:9px 10px;border-bottom:1px solid #d9dfd8;vertical-align:middle}
+.sk-lijst .r{text-align:right;white-space:nowrap}.sk-lijst s{color:#5c665f;font-size:15px;margin-right:6px}.sk-wrap{overflow-x:auto;border:1px solid #d9dfd8;border-radius:8px;background:#fff}
+.sk-lijst td:nth-child(3){white-space:nowrap}.sk-filter select{min-height:51px}.sk-balk{position:sticky;bottom:0;display:flex;gap:14px;align-items:center;justify-content:space-between;background:#16201b;color:#fff;border-radius:8px;padding:10px 14px;margin-top:10px;font-weight:600}.sk-balk[hidden]{display:none}.sk-balk .knop{background:#fff}.sk-mand{scroll-margin-top:100px}
+.sk-fin{display:block;color:#8a5a00;font-size:15px;font-weight:600}.sk-finmeld{background:#fdf0d5;border-left:5px solid #c98a1b;border-radius:6px;padding:12px 14px;margin:0 0 12px}
+.sk-kort{display:inline-block;background:#1f6b45;color:#fff;border-radius:999px;padding:1px 9px;font-size:14px;font-weight:600;white-space:nowrap}
+.sk-mand{margin-top:22px;border-top:3px solid #16201b;padding-top:14px}.sk-stuk{border:1px solid #d9dfd8;border-radius:8px;background:#fff;padding:12px 14px;margin-bottom:10px}
+.sk-kop{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between}.sk-kop input[type=number]{width:76px;margin:0}.sk-kop label{margin:0}
+.sk-zaag{margin-top:10px}.sk-zaag table{border-collapse:collapse}.sk-zaag th{font-size:14px;text-align:left;padding:2px 6px}.sk-zaag td{padding:3px 6px}.sk-zaag input:not([type=checkbox]){width:92px;margin:0;padding:7px 8px}.sk-zaag input.ref{width:150px}
+.sk-plan{display:block;width:100%;max-width:420px;max-height:240px;margin-top:10px}.sk-fout{color:#B3261E;font-weight:600;margin:8px 0 0}
+@media (max-width:700px){.sk-filter{grid-template-columns:1fr 1fr}.sk-filter label:first-child{grid-column:1/-1}.sk-lijst thead{display:none}.sk-lijst tr{display:grid;grid-template-columns:1fr auto;padding:8px 0;border-bottom:1px solid #d9dfd8}.sk-lijst td{border:0;padding:2px 10px}.sk-lijst td:first-child{grid-column:1/-1;font-weight:600}.sk-lijst td.r{text-align:left}.sk-lijst td.knopcel{text-align:right}}
+</style>
+<form class="formulier ptvak" id="pt-stock" hidden novalidate>
+<h3>Resten en platen uit stock</h3>
+<p class="klein">Dit is een aanvraag: wij bevestigen voor u komt afhalen of voor wij zagen. Prijzen per stuk, excl. btw.</p>
+<div class="sk-tabs"><button type="button" class="knop" data-sktab="rest" aria-pressed="true">Resten</button><button type="button" class="knop" data-sktab="plaat" aria-pressed="false">Volle platen</button></div>
+<div class="sk-filter"><label>Zoeken<input type="search" id="sk-zoek" placeholder="Bv. noir muteba"></label><label>Dikte<select id="sk-dikte"></select></label><label>Minstens lang (mm)<input type="text" inputmode="numeric" id="sk-l"></label><label>Minstens breed (mm)<input type="text" inputmode="numeric" id="sk-b"></label></div>
+<label class="vink" id="sk-kortvak"><input type="checkbox" id="sk-kort"><span>Alleen met korting</span></label>
+<p class="klein" id="sk-tel" role="status"></p>
+<div class="sk-wrap"><table class="sk-lijst"><thead><tr><th>Materiaal</th><th class="r">Lengte × breedte</th><th>Nerf</th><th class="r">Beschikbaar</th><th>Korting</th><th class="r">Prijs per stuk</th><th></th></tr></thead><tbody id="sk-rijen"></tbody></table></div>
+<div class="knoppen" style="margin:10px 0 0"><button type="button" class="knop" id="sk-meer" hidden>Toon meer</button></div>
+<div class="sk-balk" id="sk-balk" hidden><span id="sk-balktekst" role="status"></span><button type="button" class="knop" id="sk-naar">Naar uw keuze</button></div>
+<div class="sk-mand" id="sk-mand" hidden>
+<h3>Uw keuze</h3>
+<p class="sk-finmeld" id="sk-finmeld" role="status" hidden><b>Let op: fineer kan verkleurd zijn.</b> Kom de stukken het best eerst bekijken voor u ze koopt of laat verzagen. Bel ons op 014 21 73 31 om af te spreken.</p>
+<div id="sk-keuze"></div>
+<p id="sk-prijs" class="ptprijs" role="status"></p>
+<div class="pttwee"><label>Uw referentie<input type="text" id="sk-ref" maxlength="80"></label><label>Gewenst tegen <span class="klein">(niet verplicht)</span><input type="date" id="sk-gewenst"></label></div>
+<label>Opmerking <span class="klein">(niet verplicht)</span><textarea id="sk-opm" rows="3" maxlength="1000"></textarea></label>
+</div>
+<p id="sk-fout" class="ptfout" role="alert" hidden></p>
+<div class="knoppen"><button type="submit" class="knop hoofd" id="sk-ok" hidden>Verstuur de aanvraag</button><button type="button" class="knop" data-sluit>Sluiten</button></div>
+</form>
+
 <div id="pt-av" hidden><h2 class="ptaf" style="margin-top:34px">Uw aanvragen</h2><ul id="pt-avlijst" class="ptaflijst"></ul></div>
 </div></section>
 <script>
@@ -138,7 +174,7 @@
     if (!$('o-urgentie').children.length) $('o-urgentie').innerHTML = Object.keys(d.urgenties).map(function(k, i){ return '<label class="vink"><input type="radio" name="o-urg" value="' + k + '"' + (i === 0 ? ' checked' : '') + '><span>' + esc(d.urgenties[k]) + '</span></label>'; }).join('');
   }
   var foutIn = function(id, t){ $(id).textContent = t || ''; $(id).hidden = !t; if (t) $(id).scrollIntoView({block: 'center'}); };
-  function open(welk){ $('pt-zaag').hidden = welk !== 'zaag'; $('pt-opn').hidden = welk !== 'opn'; $('pt-best').hidden = welk !== 'best'; $('pt-gelukt').hidden = true; if (welk) $(welk === 'zaag' ? 'pt-zaag' : welk === 'best' ? 'pt-best' : 'pt-opn').scrollIntoView({block: 'start'}); }
+  function open(welk){ $('pt-zaag').hidden = welk !== 'zaag'; $('pt-opn').hidden = welk !== 'opn'; $('pt-best').hidden = welk !== 'best'; $('pt-stock').hidden = welk !== 'stock'; $('pt-gelukt').hidden = true; if (welk) $(welk === 'zaag' ? 'pt-zaag' : welk === 'best' ? 'pt-best' : welk === 'stock' ? 'pt-stock' : 'pt-opn').scrollIntoView({block: 'start'}); }
   function gelukt(tekst){ open(''); $('pt-gelukt').textContent = tekst; $('pt-gelukt').hidden = false; laad().then(function(){ $('pt-gelukt').hidden = false; $('pt-gelukt').scrollIntoView({block: 'center'}); }); }
   $('pt-k-zaag').addEventListener('click', function(){ if (!$('z-regels').children.length) { regel(); regel(); regel(); } open('zaag'); });
   $('pt-k-opn').addEventListener('click', function(){ open('opn'); });
@@ -265,6 +301,106 @@
       .then(function(){ $('o-ok').disabled = false; });
   });
 
+  // ---------- module: resten en platen uit stock ----------
+  // De lijst en de prijzen komen van het portaal; de keuze blijft op de pagina tot de klant ze verstuurt.
+  var skData = null, skTab = 'rest', skMax = 60, skMand = [], skKlok = null, skNr = 0;
+  var skEuro = function(v){ return v == null ? 'op aanvraag' : Number(v).toLocaleString('nl-BE', {style: 'currency', currency: 'EUR'}); };
+  var skMaat = function(v){ return String(v).replace('.', ','); }, skGetal = function(v){ return parseFloat(String(v).replace(',', '.')) || 0; };
+  var skNerf = function(n){ return n === 'L' ? 'In de lengte' : n === 'B' ? 'In de breedte' : ''; };
+  var skVind = function(s, id){ return skMand.filter(function(x){ return x.soort === s && x.r.id === id; })[0]; };
+  // fineer verkleurt onder invloed van licht: de klant komt het best eerst kijken
+  var skFineer = function(r){ return /^fin\b|fineer/i.test(r.naam); };
+  function skLaad(){
+    return vraag('/api/portaal/stock').then(function(a){
+      if (a.code !== 200) { skData = null; $('sk-rijen').innerHTML = ''; $('sk-tel').textContent = ''; return foutIn('sk-fout', a.code === 401 ? 'U bent niet meer aangemeld. Meld u opnieuw aan.' : a.j.fout || 'De stock kon niet geladen worden.'); }
+      skData = a.j; skDiktes(); skToon();
+    }).catch(function(){ foutIn('sk-fout', 'Het portaal is even niet bereikbaar. Probeer het zo dadelijk opnieuw.'); });
+  }
+  function skBron(){ return skData ? (skTab === 'rest' ? skData.resten : skData.platen) : []; }
+  function skDiktes(){
+    var was = $('sk-dikte').value, d = {}; skBron().forEach(function(r){ d[r.dikte] = 1; });
+    $('sk-dikte').innerHTML = '<option value="">Alle</option>' + Object.keys(d).map(Number).sort(function(a, b){ return a - b; }).map(function(x){ return '<option value="' + x + '">' + skMaat(x) + ' mm</option>'; }).join('');
+    $('sk-dikte').value = was; if ($('sk-dikte').value !== was) $('sk-dikte').value = '';
+  }
+  function skToon(){
+    var z = $('sk-zoek').value.toLowerCase().split(/\s+/).filter(Boolean), d = $('sk-dikte').value, l = skGetal($('sk-l').value), b = skGetal($('sk-b').value), kort = skTab === 'rest' && $('sk-kort').checked;
+    $('sk-kortvak').hidden = skTab !== 'rest';
+    var lijst = skBron().filter(function(r){ return z.every(function(w){ return r.naam.toLowerCase().indexOf(w) >= 0; }) && (!d || r.dikte === Number(d)) && Math.max(r.l, r.b) >= Math.max(l, b) && Math.min(r.l, r.b) >= (l && b ? Math.min(l, b) : b) && (!kort || r.korting); })
+      .sort(function(x, y){ return x.naam.localeCompare(y.naam, 'nl') || y.l * y.b - x.l * x.b; });
+    $('sk-tel').textContent = lijst.length ? lijst.length + (skTab === 'rest' ? (lijst.length === 1 ? ' reststuk' : ' reststukken') : (lijst.length === 1 ? ' soort plaat' : ' soorten platen')) : 'Niets gevonden. Pas uw zoekopdracht aan.';
+    $('sk-meer').hidden = lijst.length <= skMax;
+    $('sk-rijen').innerHTML = lijst.slice(0, skMax).map(function(r){ var in_ = skVind(skTab, r.id);
+      return '<tr><td>' + esc(r.naam) + (skFineer(r) ? '<span class="sk-fin">Fineer: kan verkleurd zijn, kom het best eerst kijken</span>' : '') + '</td><td class="r">' + skMaat(r.l) + ' × ' + skMaat(r.b) + ' mm</td><td>' + skNerf(r.nerf) + '</td><td class="r">' + r.vrij + (r.vrij === 1 ? ' stuk' : ' stuks') + '</td><td>' + (r.korting ? '<span class="sk-kort">' + r.korting + ' korting</span>' : '') + '</td><td class="r">' + (r.korting && r.gewoon ? '<s>' + skEuro(r.gewoon) + '</s>' : '') + '<b>' + skEuro(r.prijs) + '</b></td>'
+        + '<td class="r knopcel"><button type="button" class="knop" data-skkies="' + esc(r.id) + '" aria-pressed="' + !!in_ + '">' + (in_ ? 'Weghalen' : 'Kies') + '</button></td></tr>'; }).join('');
+  }
+  function skStukRij(s){ return '<tr><td><input type="text" inputmode="decimal" data-ss="l" value="' + esc(s.l) + '" aria-label="Lengte in mm"></td><td><input type="text" inputmode="decimal" data-ss="b" value="' + esc(s.b) + '" aria-label="Breedte in mm"></td><td><input type="text" inputmode="numeric" data-ss="aantal" value="' + esc(s.aantal) + '" aria-label="Aantal"></td><td style="text-align:center"><input type="checkbox" data-ss="nerf"' + (s.nerf ? ' checked' : '') + ' aria-label="Nerf volgen"></td><td><input type="text" class="ref" maxlength="60" data-ss="ref" value="' + esc(s.ref) + '" aria-label="Referentie"></td><td><button type="button" class="ptweg" data-ssweg title="Maat verwijderen" aria-label="Maat verwijderen">×</button></td></tr>'; }
+  function skKeuze(){
+    $('sk-mand').hidden = $('sk-ok').hidden = $('sk-balk').hidden = !skMand.length; $('sk-finmeld').hidden = !skMand.some(function(x){ return skFineer(x.r); }); $('sk-balktekst').textContent = skMand.length + (skMand.length === 1 ? ' stuk gekozen' : ' stukken gekozen');
+    $('sk-keuze').innerHTML = skMand.map(function(x, i){ var r = x.r;
+      return '<div class="sk-stuk" data-sk="' + i + '"><div class="sk-kop"><div><b>' + esc(r.naam) + '</b><br><span class="klein">' + (x.soort === 'rest' ? 'Reststuk' : 'Volle plaat') + ' ' + skMaat(r.l) + ' × ' + skMaat(r.b) + ' mm' + (r.nerf ? ', nerf ' + skNerf(r.nerf).toLowerCase() : '') + '</span></div>'
+        + (r.vrij > 1 ? '<label>Aantal <input type="number" min="1" max="' + r.vrij + '" data-skn value="' + esc(x.aantal) + '"></label>' : '')
+        + '<b data-skp></b><button type="button" class="knop" data-skweg>Weghalen</button></div>'
+        + (x.soort === 'rest' ? '<label class="vink" style="margin-top:8px"><input type="checkbox" data-skz' + (x.verzagen ? ' checked' : '') + '><span>Laten verzagen</span></label>' : '')
+        + (x.verzagen ? '<div class="sk-zaag"><p class="klein">Maten in mm. Vink “Nerf volgen” aan als de lengte van uw stuk met de nerf mee moet lopen. U betaalt het hele reststuk en krijgt mee wat overblijft.</p><div style="overflow-x:auto"><table><thead><tr><th>Lengte</th><th>Breedte</th><th>Aantal</th><th>Nerf volgen</th><th>Referentie</th><th></th></tr></thead><tbody>' + x.stukken.map(skStukRij).join('') + '</tbody></table></div><button type="button" class="knop" data-ssbij style="margin-top:6px">Maat toevoegen</button><div data-skplan></div></div>' : '')
+        + '<p class="sk-fout" data-skf hidden></p></div>'; }).join('');
+    skPrijs(true);
+  }
+  // alleen ingevulde maten tellen mee; een halve regel geeft de uitleg van het portaal
+  function skRegels(){ return skMand.map(function(x){ return {soort: x.soort, id: x.r.id, aantal: x.aantal, verzagen: x.verzagen, stukken: x.verzagen ? x.stukken.filter(function(s){ return s.l || s.b || s.aantal; }) : []}; }); }
+  function skTekening(p){
+    return p.vellen.map(function(v){ return '<svg class="sk-plan" viewBox="-4 -4 ' + (p.l + 8) + ' ' + (p.b + 8) + '" role="img" aria-label="Zaagplan"><rect width="' + p.l + '" height="' + p.b + '" fill="#eef1ec" stroke="#16201b" stroke-width="' + p.l / 300 + '"/>' + v.map(function(s){ var g = Math.min(p.l / 26, s.b * 0.6, s.l / 6);
+      return '<rect x="' + (s.x + p.boord) + '" y="' + (s.y + p.boord) + '" width="' + s.l + '" height="' + s.b + '" fill="#fff" stroke="#1f6b45" stroke-width="' + p.l / 300 + '"/><text x="' + (s.x + p.boord + s.l / 2) + '" y="' + (s.y + p.boord + s.b / 2) + '" font-size="' + g + '" text-anchor="middle" dominant-baseline="central">' + skMaat(s.l) + ' × ' + skMaat(s.b) + '</text>'; }).join('') + '</svg>'; }).join('');
+  }
+  function skPrijs(nu){
+    clearTimeout(skKlok); if (!skMand.length) { skNr++; return; } var mijn = ++skNr;
+    skKlok = setTimeout(function(){
+      vraag('/api/portaal/stock/prijs', 'POST', {regels: skRegels()}).then(function(a){
+        if (mijn !== skNr) return; if (a.code !== 200) { $('sk-prijs').textContent = a.j.fout || 'De prijs is even niet beschikbaar.'; return; }
+        Array.prototype.forEach.call($('sk-keuze').children, function(k, i){ var o = a.j.regels[i] || {}, f = k.querySelector('[data-skf]'), p = k.querySelector('[data-skplan]'), leeg = skMand[i].verzagen && !skRegels()[i].stukken.length;
+          f.hidden = !o.fout || leeg; f.textContent = o.fout || ''; k.querySelector('[data-skp]').innerHTML = o.fout ? '' : skEuro(o.prijs) + (o.zaag ? ' + ' + skEuro(o.zaag) + ' zagen' : ''); if (p) p.innerHTML = o.plan ? skTekening(o.plan) : ''; });
+        $('sk-prijs').innerHTML = a.j.fout ? 'Vul uw keuze verder in om de prijs te zien.' : a.j.totaal == null ? '<b>Prijs op aanvraag.</b>' : '<b>Totaal: ' + skEuro(a.j.totaal) + '</b> excl. btw, onder voorbehoud van onze bevestiging.';
+      }).catch(function(){ if (mijn === skNr) $('sk-prijs').textContent = 'De prijs is even niet beschikbaar.'; });
+    }, nu ? 0 : 400);
+  }
+  $('pt-k-stock').addEventListener('click', function(){ open('stock'); foutIn('sk-fout', ''); $('sk-tel').textContent = 'Laden…'; skLaad(); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-sktab]'), function(k){ k.addEventListener('click', function(){ skTab = k.dataset.sktab; skMax = 60; Array.prototype.forEach.call(document.querySelectorAll('[data-sktab]'), function(x){ x.setAttribute('aria-pressed', String(x === k)); }); skDiktes(); skToon(); }); });
+  ['sk-zoek', 'sk-l', 'sk-b', 'sk-dikte', 'sk-kort'].forEach(function(i){ $(i).addEventListener('input', function(){ skMax = 60; skToon(); }); });
+  $('sk-naar').addEventListener('click', function(){ $('sk-mand').scrollIntoView({block: 'start'}); });
+  $('sk-meer').addEventListener('click', function(){ skMax += 100; skToon(); });
+  $('sk-rijen').addEventListener('click', function(e){
+    var k = e.target.closest('[data-skkies]'); if (!k) return; var id = k.dataset.skkies, al = skVind(skTab, id);
+    if (al) skMand.splice(skMand.indexOf(al), 1); else { if (skMand.length >= 60) return foutIn('sk-fout', 'Kies hoogstens 60 stukken per aanvraag.'); skMand.push({soort: skTab, r: skBron().filter(function(r){ return r.id === id; })[0], aantal: 1, verzagen: false, stukken: []}); }
+    skToon(); skKeuze();
+  });
+  var skNieuw = function(x){ return {l: '', b: '', aantal: '', nerf: !!x.r.nerf, ref: ''}; };
+  $('sk-keuze').addEventListener('click', function(e){
+    var v = e.target.closest('[data-sk]'); if (!v) return; var x = skMand[v.dataset.sk];
+    if (e.target.closest('[data-skweg]')) { skMand.splice(v.dataset.sk, 1); skToon(); skKeuze(); }
+    else if (e.target.closest('[data-ssbij]')) { x.stukken.push(skNieuw(x)); skKeuze(); $('sk-keuze').children[v.dataset.sk].querySelector('tbody tr:last-child input').focus(); }
+    else if (e.target.closest('[data-ssweg]')) { var r = e.target.closest('tr'); x.stukken.splice(Array.prototype.indexOf.call(r.parentNode.children, r), 1); if (!x.stukken.length) x.stukken.push(skNieuw(x)); skKeuze(); }
+  });
+  $('sk-keuze').addEventListener('input', function(e){
+    var v = e.target.closest('[data-sk]'); if (!v) return; var x = skMand[v.dataset.sk], r = e.target.closest('tr');
+    if (e.target.hasAttribute('data-skz')) { x.verzagen = e.target.checked; if (x.verzagen && !x.stukken.length) x.stukken.push(skNieuw(x)); return skKeuze(); }
+    if (e.target.hasAttribute('data-skn')) x.aantal = e.target.value;
+    if (r && e.target.dataset.ss) x.stukken[Array.prototype.indexOf.call(r.parentNode.children, r)][e.target.dataset.ss] = e.target.type === 'checkbox' ? e.target.checked : e.target.value.trim();
+    skPrijs();
+  });
+  $('pt-stock').addEventListener('keydown', function(e){ if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });      // Enter in een zoekveld of maat verstuurt niets
+  $('pt-stock').addEventListener('input', function(){ $('sk-fout').hidden = true; });
+  $('pt-stock').addEventListener('submit', function(e){
+    e.preventDefault(); foutIn('sk-fout', ''); if (!skMand.length) return;
+    if (!$('sk-ref').value.trim()) return foutIn('sk-fout', 'Geef uw referentie voor deze aanvraag.');
+    $('sk-ok').disabled = true;
+    vraag('/api/portaal/stock/bestel', 'POST', {ref: $('sk-ref').value, gewenst: $('sk-gewenst').value, opmerking: $('sk-opm').value, regels: skRegels()}).then(function(r){
+      if (r.code !== 200) return foutIn('sk-fout', r.code === 401 ? 'U bent niet meer aangemeld. Uw keuze staat nog op deze pagina: meld u aan in een ander tabblad en verstuur opnieuw.' : r.j.fout || 'Versturen is niet gelukt. Probeer het opnieuw.');
+      var fin = skMand.some(function(x){ return skFineer(x.r); });
+      skMand = []; $('sk-ref').value = $('sk-gewenst').value = $('sk-opm').value = ''; skKeuze();
+      gelukt('Uw aanvraag is verstuurd. U ziet ze hieronder bij “Uw aanvragen”. Wacht op onze bevestiging voor u komt afhalen.' + (fin ? ' Er zit fineer bij: dat kan verkleurd zijn. Kom het best eerst kijken, bel ons op 014 21 73 31 om af te spreken.' : ''));
+    }).catch(function(){ foutIn('sk-fout', 'Het portaal is even niet bereikbaar. Uw keuze staat nog op deze pagina.'); }).then(function(){ $('sk-ok').disabled = false; });
+  });
+  $('pt-uit').addEventListener('click', function(){ skMand = []; skData = null; skKeuze(); $('sk-rijen').innerHTML = ''; $('pt-stock').hidden = true; });
+
   // ---------- modules: de kasten configurator en de tafelconfigurator ----------
   // De configurator draait in een venster, op dezelfde manier als in het werkplatform op kantoor. Het portaal rekent de prijs;
   // de klant ziet alleen het totaal. Een kast of een tafel die hij instuurt is een bestelling.
@@ -273,7 +409,7 @@
   var ontwerpSleutel = function(){ return 'asb-portaal-kasten:' + modWie; };
   function toonModules(d){
     var m = d.modules || ['zaaglijst'];
-    $('pt-k-zaag').hidden = m.indexOf('zaaglijst') < 0; $('pt-k-kast').hidden = m.indexOf('kasten') < 0; $('pt-k-tafel').hidden = m.indexOf('tafel') < 0;
+    $('pt-k-zaag').hidden = m.indexOf('zaaglijst') < 0; $('pt-k-kast').hidden = m.indexOf('kasten') < 0; $('pt-k-tafel').hidden = m.indexOf('tafel') < 0; $('pt-k-stock').hidden = m.indexOf('stock') < 0;
     if (modWie !== d.mail){ modWie = d.mail; modKasten = null; modRuimte = null; modTafel = null;
       try { var o = JSON.parse(localStorage.getItem(ontwerpSleutel()) || 'null'); if (o && o.kasten && o.kasten.length){ modKasten = o.kasten; modRuimte = o.ruimte || null; } } catch (e) {} }
   }

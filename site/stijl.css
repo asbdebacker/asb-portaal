@@ -113,6 +113,7 @@ button.knop{cursor:pointer;font-family:'Barlow Semi Condensed',sans-serif}
 .ptvak h3{margin-bottom:10px}
 .pttwee{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
 .formulier [hidden]{display:none !important}
+.knop[hidden]{display:none !important}
 /* de zaaglijst als blad: een regel per lijn, van links naar rechts; op een smal scherm schuift het blad opzij */
 .ptbladwrap{overflow-x:auto;border:1px solid var(--lijn);border-radius:8px;background:#fff;-webkit-overflow-scrolling:touch}
 .ptblad{border-collapse:collapse;width:100%;min-width:1010px;font-size:15px}
@@ -130,8 +131,8 @@ button.knop{cursor:pointer;font-family:'Barlow Semi Condensed',sans-serif}
 .ptzelf input + input{border-left:1px dashed var(--lijn) !important}
 .ptblad .c-stock{width:1%;white-space:nowrap;padding:0 8px}
 .ptblad .c-knop{width:76px;min-width:76px;white-space:nowrap;font-size:0}
-.ptkop,.ptweg{display:inline-block;vertical-align:top;width:36px;height:40px;border:0;background:transparent;font-size:19px;line-height:1;color:var(--zacht);cursor:pointer}
-.ptkop:hover,.ptweg:hover,.ptkop:focus-visible,.ptweg:focus-visible{background:var(--groen-licht);color:var(--inkt)}
+button.ptkop,.ptweg{display:inline-block;vertical-align:top;width:36px;height:40px;border:0;background:transparent;font-size:19px;line-height:1;color:var(--zacht);cursor:pointer}
+button.ptkop:hover,.ptweg:hover,button.ptkop:focus-visible,.ptweg:focus-visible{background:var(--groen-licht);color:var(--inkt)}
 .ptuitleg{align-self:center}
 .ptstock{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600;white-space:nowrap;line-height:40px}
 .ptstock::before{content:'';width:13px;height:13px;border-radius:50%;background:#B3261E;flex:none}
