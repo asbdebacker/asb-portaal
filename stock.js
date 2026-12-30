@@ -15,7 +15,7 @@ function schoon(p) {
   const resten = p.resten.map(r => ({ id: tekst(r && r.id, 60), s: geheel(r && r.s), d: n(r && r.d), l: n(r && r.l), b: n(r && r.b), n: r && (r.n === 'L' || r.n === 'B') ? r.n : '', a: geheel(r && r.a) })).filter(r => r.id && soorten[r.s] && soorten[r.s].naam && r.l > 0 && r.b > 0 && r.a > 0);
   const platen = p.platen.map((x, i) => ({ i, id: tekst(x && x.id, 60), naam: tekst(x && x.naam, 110), d: n(x && x.d), l: n(x && x.l), b: n(x && x.b), a: geheel(x && x.a) })).filter(x => x.id && x.naam && x.l > 0 && x.b > 0 && x.a > 0);
   const klanten = {}, rij = (v, max) => (Array.isArray(v) ? v : []).slice(0, max).map(x => Math.max(0, n(x)));
-  for (const afk of Object.keys(p.klanten).slice(0, 500)) { const k = p.klanten[afk] || {}; klanten[tekst(afk, 12).toUpperCase()] = { s: rij(k.s, soorten.length), p: rij(k.p, p.platen.length) }; }
+  for (const afk of Object.keys(p.klanten).slice(0, 500)) { const k = p.klanten[afk] || {}; klanten[tekst(afk, 12).toUpperCase()] = { s: rij(k.s, soorten.length), sa: rij(Array.isArray(k.sa) ? k.sa : k.s, soorten.length), p: rij(k.p, p.platen.length) }; }
   return { soorten, resten, platen, klanten };
 }
 
@@ -25,12 +25,13 @@ function vastgehouden(aanvragen, kent) {
   for (const a of aanvragen || []) { if (a.soort !== 'stock' || ((kent || {})[a.id] || {}).status === 'klaar') continue; for (const r of a.regels || []) { const k = r.soort + ':' + r.id; m.set(k, (m.get(k) || 0) + r.aantal); } }
   return m;
 }
-function restVoor(st, k, r) { const s = st.soorten[r.s], gewoon = r2(r.l * r.b / 1e6 * (k.s[r.s] || 0)); return { id: r.id, naam: s.naam, dikte: r.d, l: r.l, b: r.b, nerf: r.n, korting: DERDEN[s.korting], gewoon: gewoon || null, prijs: gewoon ? r2(gewoon * (3 - s.korting) / 3) : null }; }
+// afhalen zonder zagen heeft een eigen marge (sa); laat de klant de rest verzagen, dan geldt de gewone (s)
+function restVoor(st, k, r, verzagen) { const s = st.soorten[r.s], gewoon = r2(r.l * r.b / 1e6 * ((verzagen ? k.s : k.sa)[r.s] || 0)); return { id: r.id, naam: s.naam, dikte: r.d, l: r.l, b: r.b, nerf: r.n, korting: DERDEN[s.korting], gewoon: gewoon || null, prijs: gewoon ? r2(gewoon * (3 - s.korting) / 3) : null }; }
 function plaatVoor(k, p) { return { id: p.id, naam: p.naam, dikte: p.d, l: p.l, b: p.b, prijs: r2(p.l * p.b / 1e6 * (k.p[p.i] || 0)) || null }; }
 function lijst(st, afk, vast) {
   const k = st && st.klanten[afk]; if (!k) return null;
   const vrij = (soort, x) => x.a - (vast.get(soort + ':' + x.id) || 0);
-  return { resten: st.resten.map(r => Object.assign(restVoor(st, k, r), { vrij: vrij('rest', r) })).filter(r => r.vrij > 0), platen: st.platen.map(p => Object.assign(plaatVoor(k, p), { vrij: vrij('plaat', p) })).filter(p => p.vrij > 0) };
+  return { resten: st.resten.map(r => Object.assign(restVoor(st, k, r), { vrij: vrij('rest', r), zaagprijs: restVoor(st, k, r, true).prijs })).filter(r => r.vrij > 0), platen: st.platen.map(p => Object.assign(plaatVoor(k, p), { vrij: vrij('plaat', p) })).filter(p => p.vrij > 0) };
 }
 
 // Eén reststuk (of enkele gelijke) verzagen. Ligt de nerf in de breedte van de rest, dan draait de rest een kwartslag:
@@ -54,7 +55,7 @@ function reken(st, prijs, afk, regels, vast) {
     const soort = v && v.soort === 'plaat' ? 'plaat' : 'rest', id = tekst(v && v.id, 60), sleutel = soort + ':' + id, bron = (soort === 'rest' ? st.resten : st.platen).find(x => x.id === id), o = { soort, id, fout: '' }; uit.regels.push(o);
     if (gezien.has(sleutel)) { o.fout = 'Dit stuk staat er twee keer in.'; continue; } gezien.add(sleutel);
     const vrij = bron ? bron.a - (vast.get(sleutel) || 0) : 0; if (vrij <= 0) { o.fout = 'Dit stuk is intussen niet meer beschikbaar.'; continue; }
-    Object.assign(o, soort === 'rest' ? restVoor(st, k, bron) : plaatVoor(k, bron)); o.stuk = o.prijs; o.aantal = Math.round(n(v.aantal)); o.stukken = []; o.zaag = null; o.plan = null;
+    Object.assign(o, soort === 'rest' ? restVoor(st, k, bron, v.verzagen === true) : plaatVoor(k, bron)); o.stuk = o.prijs; o.aantal = Math.round(n(v.aantal)); o.stukken = []; o.zaag = null; o.plan = null;
     if (!(o.aantal >= 1)) { o.fout = 'Vul het aantal in.'; continue; }
     if (o.aantal > vrij) { o.fout = 'Hiervan ' + (vrij === 1 ? 'is er nog 1' : 'zijn er nog ' + vrij) + ' beschikbaar.'; continue; }
     o.prijs = o.stuk == null ? null : r2(o.stuk * o.aantal);
