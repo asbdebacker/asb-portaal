@@ -69,7 +69,7 @@
   const STANDAARD = { b: 600, h: 800, d: 570, aantal: 1, verbinder: 'fixchipschroef', sokkel: 0, greep: false, greepH: R.greepH, greepD: R.greepD, boven: 'travers',
     rug: 'op', rugTerug: R.rugTerug, rugDikte: R.rugDikte, front: 'geen', scharnier: 'L', scharnierType: '110onyx', laden: [], ladeH: [], vast: [], perZone: false, zones: [], leggers: 0, drager: '5zwart',
     greepFront: 30, legraKleur: 'Oriongrijs', tipon: false,
-    corpus: 'Mel wit silk', frontMat: '', rugMat: '', nerf: false };
+    corpus: 'MEL wit silk op VZP', frontMat: '', rugMat: '', nerf: false };
 
   // een kast zoals ze bewaard is, aangevuld met de standaardwaarden
   function normaal(k) {
@@ -95,7 +95,7 @@
     return u;
   }
   // de dikte uit de naam van het materiaal ("Lam wit skin 18.6mm"), anders de standaard
-  const dikteUit = (naam, anders) => { const m = /(\d+(?:[.,]\d+)?)\s*mm\b/i.exec(String(naam || '')); return m ? num(m[1]) : anders; };
+  const dikteUit = (naam, anders) => { const m = /(\d+(?:[.,]\d+)?)\s*mm\b(?!.*\d\s*mm\b)/i.exec(String(naam || '')); return m ? num(m[1]) : anders; };
   const zonderDikte = naam => String(naam || '').replace(/\s*\d+([.,]\d+)?\s*mm\s*$/i, '').trim();
 
   // de hoogtes van de ladefronten, van onder naar boven. Leeg of fout: gelijk verdeeld.

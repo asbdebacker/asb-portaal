@@ -313,7 +313,7 @@
       z.front = el.querySelector('[data-zf="front"]').value; z.scharnier = el.querySelector('[data-zf="scharnier"]').value; z.laden = getallen(el.querySelector('[data-zf="laden"]').value);
       z.leggers = Math.max(0, Math.round(getal(el.querySelector('[data-zf="leggers"]').value))); z.ladeH = leesLadeH(el.querySelector('[data-zh]'), z.ladeH); });
     if (!k.corpus) k.corpus = K.STANDAARD.corpus;
-    if (e && e.type === 'change' && doel && doel.id === 'f-rugMat'){ var m = /(\d+(?:[.,]\d+)?)\s*mm\b/i.exec(k.rugMat); if (m){ k.rugDikte = getal(m[1]); $('f-rugDikte').value = k.rugDikte; } }   // de dikte uit de naam van de gekozen rug
+    if (e && e.type === 'change' && doel && doel.id === 'f-rugMat'){ var m = /(\d+(?:[.,]\d+)?)\s*mm\b(?!.*\d\s*mm\b)/i.exec(k.rugMat); if (m){ k.rugDikte = getal(m[1]); $('f-rugDikte').value = k.rugDikte; } }   // de dikte uit de naam van de gekozen rug
     if (e && e.type === 'change' && doel && doel.dataset && doel.dataset.vast != null){ k.vast.sort(function(a, b){ return (a > 0 ? a : 1e9) - (b > 0 ? b : 1e9); }); bouwVast(); }   // de traversen van onder naar boven
     zichtbaar(); toon(); bewaarLokaal();
   }
@@ -523,8 +523,8 @@
     $('k-voorbeeld').hidden = false;
     $('k-voorbeeld').onclick = function(){
       if (kasten.length > 1 && !confirm('De kasten die hier staan vervangen door de 12 voorbeeldkasten?')) return;
-      var basis = {b: 600, h: 800, d: 570, corpus: 'Mel wit silk 18mm', frontMat: 'Lam wit skin 18.6mm', rugMat: 'Mel wit silk 8mm'};
-      var vb = [{naam: 'fixchip + schroeven, 2 leggers', leggers: 2}, {naam: 'enkele deur, bladlat', front: 'deur1', scharnier: 'L', boven: 'bladlat'}, {naam: 'dubbele deur', front: 'deur2'}, {naam: 'Movento', front: 'movento', laden: [287, 157, 127, 107, 107], frontMat: 'Mel wit silk 18mm'},
+      var basis = {b: 600, h: 800, d: 570, corpus: 'MEL wit silk op VZP 18mm', frontMat: 'LAM wit skin op VZP 18.6mm', rugMat: 'MEL wit silk op VZP 8mm'};
+      var vb = [{naam: 'fixchip + schroeven, 2 leggers', leggers: 2}, {naam: 'enkele deur, bladlat', front: 'deur1', scharnier: 'L', boven: 'bladlat'}, {naam: 'dubbele deur', front: 'deur2'}, {naam: 'Movento', front: 'movento', laden: [287, 157, 127, 107, 107], frontMat: 'MEL wit silk op VZP 18mm'},
         {naam: 'Legrabox', front: 'legrabox', laden: [287, 224, 110, 167]}, {naam: 'bladlat verticaal, greeplijst', boven: 'bladlatv', greep: true, greepH: 65, greepD: 35}, {naam: 'sokkel 150', sokkel: 150}, {naam: 'sokkel 80, rug in groef', sokkel: 80, rug: 'groef', rugTerug: 25},
         {naam: 'geen rug', rug: 'geen'}, {naam: 'fixchip, greeplijst, vaste travers', verbinder: 'fixchip', greep: true, greepH: 80, greepD: 30, vast: [268]}, {naam: 'geen verbinders', verbinder: 'geen'}, {naam: 'Cabineo', verbinder: 'cabineo'}];
       ruimte = {b: 5000, d: 3000};
